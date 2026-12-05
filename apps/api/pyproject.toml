@@ -4,7 +4,11 @@ version = "0.1.0"
 description = "Assay API: evaluation and regression testing for LLM apps"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "alembic>=1.14",
+    "asyncpg>=0.30",
     "fastapi>=0.115",
+    "pydantic-settings>=2.6",
+    "sqlalchemy[asyncio]>=2.0",
     "uvicorn[standard]>=0.32",
 ]
 
@@ -30,7 +34,8 @@ select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC", "RUF"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["app", "tests"]
+files = ["app", "tests", "migrations"]
+plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

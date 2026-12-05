@@ -14,7 +14,7 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
     placeholder and `docs/` exist; `docker compose up -d` starts postgres (pgvector) and redis; CI runs
     lint + type-check + test for api and web; `.gitignore`, `.env.example`, README stub present.
 
-- [ ] **T01 [core] API base** — FastAPI app factory, pydantic-settings config, async SQLAlchemy, Alembic
+- [x] **T01 [core] API base** — FastAPI app factory, pydantic-settings config, async SQLAlchemy, Alembic
   migrations, health check, OpenAPI docs, structured logging.
   - Done when: `create_app()` builds the app from typed settings; Alembic runs an initial migration
     against compose Postgres (pgvector extension enabled); `/health` reports DB status; logs are JSON;
