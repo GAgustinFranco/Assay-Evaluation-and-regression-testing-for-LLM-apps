@@ -10,3 +10,11 @@ interview question with a short answer.
 - Trade-off: no root JS workspace yet (web is standalone) — less tooling now, add workspaces when the CLI exists.
 - Q: Why ruff + mypy strict? A: ruff = fast lint/format in one tool; mypy strict catches type errors
   before runtime, which matters in a dynamically typed language.
+
+## T01 — API base
+- Concepts: app factory `create_app(settings)` lets tests build isolated apps; `pydantic-settings` parses
+  env/.env into typed, validated fields; `@lru_cache` makes `get_settings()` a cheap singleton.
+- Async SQLAlchemy: lazy `AsyncEngine` + `async_sessionmaker`; Alembic is sync, so `run_sync` bridges it.
+- Trade-off: stdlib `logging` + a small JSON formatter instead of structlog — one less dep, fewer features.
+- Q: Liveness vs readiness? A: liveness = process alive; readiness = can serve (DB reachable). `/health`
+  returns 503 when the DB is down so load balancers stop routing traffic to it.
