@@ -1,0 +1,163 @@
+# Assay Roadmap
+
+One task per session and branch (`feat/<id>-<slug>`). `[core]` = required, `[opt]` = only if time remains.
+Each session: "Execute <ID> per docs/ROADMAP.md". Workflow rules live in `CLAUDE.md`.
+
+Global constraints: zero paid API spend (Ollama / Gemini free / Groq free / fake provider);
+judge model configurable and independent of the evaluated model; LangGraph only for RAG/agent
+flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep it simple.
+
+## Foundation
+
+- [x] **T00 [core] Scaffold** — Monorepo, compose, CI, CLAUDE.md, roadmap, learning log, finish-task.sh.
+  - Done when: `apps/api` (uv, ruff, mypy, pytest, one passing test), `apps/web` (Next.js), `packages/cli`
+    placeholder and `docs/` exist; `docker compose up -d` starts postgres (pgvector) and redis; CI runs
+    lint + type-check + test for api and web; `.gitignore`, `.env.example`, README stub present.
+
+- [ ] **T01 [core] API base** — FastAPI app factory, pydantic-settings config, async SQLAlchemy, Alembic
+  migrations, health check, OpenAPI docs, structured logging.
+  - Done when: `create_app()` builds the app from typed settings; Alembic runs an initial migration
+    against compose Postgres (pgvector extension enabled); `/health` reports DB status; logs are JSON;
+    `/docs` serves the OpenAPI schema; tests cover config loading and health.
+
+- [ ] **T02 [core] Auth and tenancy** — JWT (access + refresh), users, organizations, projects, basic roles,
+  hashed API keys for CLI/CI use.
+  - Done when: register/login/refresh endpoints work; passwords and API keys are stored hashed; every
+    resource is scoped to an organization/project; role checks (owner/member/viewer) are enforced;
+    API-key auth works for CI endpoints; tests cover token expiry, role denial and cross-tenant isolation.
+
+- [ ] **T03 [core] Datasets** — CRUD, CSV import with validation, immutable versioning, categories,
+  dev/holdout split (holdout is never used to tune prompts).
+  - Done when: cases have question, expected answer and category; CSV import reports row-level errors;
+    every change creates a new immutable version; a deterministic dev/holdout split is stored per version;
+    holdout cases are excluded from prompt-tuning flows; tests cover CSV validation and immutability.
+
+- [ ] **T04 [core] Prompts** — CRUD with immutable versions, template variables, diff endpoint.
+  - Done when: prompt versions are immutable; variables are extracted and validated at render time;
+    a diff endpoint returns a unified diff between two versions; tests cover rendering and missing variables.
+
+- [ ] **T05 [core] Provider layer** — Common protocol, adapters for Ollama/Gemini/Groq + fake provider,
+  retries, exponential backoff, rate limiting, token/latency/cost tracking, embeddings support.
+  - Done when: one `Provider` protocol (generate + embed) with four adapters selected via env vars;
+    429/5xx are retried with exponential backoff + jitter and `Retry-After` is honored; a client-side rate
+    limiter exists; every call returns text, tokens, latency and estimated cost; the fake provider is
+    deterministic; tests use mocked HTTP (no network).
+
+- [ ] **T06 [core] Runs** — Run/Result models, ARQ worker, states, retries, cancellation, idempotency.
+  Add api/worker services to compose.
+  - Done when: creating a run enqueues ARQ jobs per case; states go queued → running →
+    completed/failed/cancelled; cancellation stops pending work; re-enqueued jobs don't duplicate results
+    (idempotency key); response, latency, tokens and cost are stored; compose starts api + worker.
+
+## Evaluation engine
+
+- [ ] **T07 [core] Deterministic checks** — JSON validity against schema, contains/not-contains, length, regex;
+  results stored per case.
+  - Done when: checks are configured per dataset/run, executed after generation and stored per result
+    with pass/fail and details; unit tests cover each check type including edge cases.
+
+- [ ] **T08 [core] Rubric judge** — Versioned rubrics with criteria (correctness, completeness, no
+  hallucination) and level descriptions (correct/partial/incorrect); structured output validated with
+  Pydantic; justification stored; rubric version stored; judge model distinct from evaluated model;
+  position-bias mitigation for pairwise comparisons.
+  - Done when: rubrics are immutable versions; judge output is parsed into a Pydantic model (with a repair
+    retry on invalid JSON); score, justification, rubric version and judge model are stored; pairwise
+    judging runs both orders and reconciles; tests use the fake provider.
+
+- [ ] **T09 [core] Repetitions and statistics** — N repeats per case, mean/std, bootstrap confidence intervals,
+  comparison between runs with a "difference not significant" warning. The owner writes the bootstrap
+  function; Claude scaffolds the interface and tests and explains it.
+  - Done when: runs support N repetitions; metrics endpoint returns mean, std and 95% bootstrap CI; run
+    comparison returns the difference with CI and flags "not significant" when the CI crosses 0; the
+    bootstrap tests (seeded) pass with the owner's implementation.
+
+- [ ] **T10 [core] Langfuse integration** — Optional via env vars; export provider-layer calls and per-step RAG
+  traces; never required to run the app.
+  - Done when: with Langfuse env vars set, provider calls appear as generations with tokens/cost; without
+    them nothing breaks and no Langfuse calls happen; own traces always persist in Postgres; tests cover
+    the disabled path.
+
+## Web
+
+- [ ] **T11 [core] Web base** — Next.js, login, layout, typed API client generated from OpenAPI.
+  - Done when: login/logout with token refresh works; authenticated layout with navigation; the API client
+    is generated from the API's OpenAPI schema by an npm script; web service added to compose.
+
+- [ ] **T12 [core] Web datasets and prompts** — Lists, forms, CSV import, version list and diff view.
+  - Done when: users can create/edit datasets and prompts, import a CSV with visible row errors, browse
+    versions and see a diff between two prompt versions.
+
+- [ ] **T13 [core] Web runs and dashboard** — Create run, live progress, results table, quality/latency/cost
+  charts with confidence intervals.
+  - Done when: a run can be launched from the UI; progress updates live (polling or SSE); results table
+    filters by category/status; Recharts charts show means with CI error bars.
+
+- [ ] **T14 [core] Side-by-side comparator** — Two runs/prompts/models, randomized order, filters by category
+  and failed cases.
+  - Done when: two outputs are shown blind as A/B in randomized order (revealed on demand); filters by
+    category and failed cases work; per-case preference can be recorded.
+
+- [ ] **T15 [core] Blind human review** — Hides the judge score, scale correct/partial/incorrect, keyboard
+  shortcuts (1,2,3,Enter), stratified sample with borderline cases first.
+  - Done when: the review queue hides judge scores; 1/2/3 + Enter labels and advances; the sample is
+    stratified by category with borderline (partial / low-confidence) cases first; labels are stored.
+
+- [ ] **T16 [core] Calibration** — Judge-vs-human agreement (percent and Cohen's kappa), confusion matrix, human
+  test-retest on a subsample (single annotator), history per rubric version.
+  - Done when: agreement % and Cohen's kappa are computed and tested against known values; a confusion
+    matrix is shown; a re-label subsample measures test-retest agreement; history is kept per rubric version.
+
+## CI gate
+
+- [ ] **T17 [core] Regression gate** — CLI in `packages/cli` plus a reusable GitHub Action that runs a dataset,
+  comments on the PR with the diff vs main, and fails if the drop exceeds a configurable threshold.
+  Authenticates with API keys.
+  - Done when: the CLI triggers a run with an API key, waits, compares against the main baseline and exits
+    non-zero past the threshold; the Action posts a markdown PR comment; language choice is justified in an ADR.
+
+## RAG
+
+- [ ] **T18 [core] RAG ingestion and retrieval** — Document upload, chunking strategies, embeddings in pgvector,
+  hybrid search (vector + full-text), cross-encoder reranking, retrieval metrics (recall@k).
+  - Done when: documents are chunked (at least 2 strategies), embedded via Ollama and stored in pgvector;
+    hybrid search fuses vector and full-text results (e.g. RRF); a local cross-encoder reranks; recall@k is
+    computed on a labeled set.
+
+- [ ] **T19 [core] RAG pipeline with LangGraph** — Rewrite query, retrieve, rerank, generate with citations,
+  verify groundedness, conditional retry loop (max 2), every node calling our provider layer, traced to
+  Langfuse. Add a short ADR "Why LangGraph only here".
+  - Done when: the graph runs end to end with the fake provider in tests; the retry loop stops after 2;
+    answers include citations to chunk ids; per-node traces are stored; ADR written.
+
+- [ ] **T20 [core] RAG evaluation** — Faithfulness, context relevance, citation correctness as eval types;
+  ability to evaluate "no RAG vs RAG" on the same dataset.
+  - Done when: the three RAG metrics are selectable eval types with stored results; a run can target
+    "no RAG" or "RAG" on the same dataset and the two are comparable in the comparator.
+
+## Integrations
+
+- [ ] **T21 [core] MCP server** — Tools such as run_eval, get_results, compare_runs, list_datasets; documented
+  usage with an MCP client.
+  - Done when: an MCP server built with the official Python SDK exposes the tools over stdio; docs show how
+    to connect it from an MCP client; tools are tested against the fake provider.
+
+- [ ] **T22 [opt] Streaming playground** — SSE endpoint and simple UI to try a prompt/model with live tokens and cost.
+  - Done when: tokens stream via SSE into the UI and final tokens/cost are shown.
+
+- [ ] **T23 [opt] Agent eval** — Small tool-using agent (LangGraph) with human approval for sensitive actions;
+  metrics for correct tool choice and number of steps.
+  - Done when: sensitive tool calls pause for approval; tool-choice accuracy and step counts are reported.
+
+## Results and release
+
+- [ ] **T24 [core] Case study** — Seed data, real runs comparing 2 models x 2 prompts, no-RAG vs RAG, ~100 cases,
+  judge calibration table (agreement per rubric version), a /case-study page with honest findings and limitations.
+  - Done when: seed script loads ~100 cases; results from real free-tier/local runs are stored; the
+    /case-study page shows comparisons with CIs, calibration table, findings and limitations.
+
+- [ ] **T25 [core] Release** — Free deployment with preloaded demo data, English README (problem, architecture
+  diagram, one-command setup, results, decisions, limitations, "what I'd do next", how Claude Code was used),
+  3-4 short ADRs (pgvector vs dedicated vector DB, own evals + Langfuse vs LangSmith, LangGraph scope,
+  single-annotator calibration), 60-second video script, resume bullets in English.
+  - Done when: the demo is reachable on a free host (free-tier terms verified at that time); README and
+    ADRs are complete; video script and resume bullets are in `docs/`.
