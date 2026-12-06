@@ -34,3 +34,11 @@ interview question with a short answer.
 - Trade-off: full copy per version (simple, trivially immutable) vs. deltas (less storage, harder reads).
 - Q: Why a holdout set? A: tuning prompts on the same cases you report on overfits them; holdout gives an
   unbiased final score, so tuning flows read cases only through `cases_for(use="tuning")` (dev only).
+
+## T04 — Prompts
+- Concepts: `{{ name }}` templates parsed with a regex (`finditer` to extract, single-pass `re.sub` to render,
+  so values are never re-expanded); stdlib `difflib.unified_diff` for `git diff`-style version diffs.
+- Variables are extracted and stored per immutable version; rendering rejects missing *and* unexpected ones.
+- Trade-off: tiny regex syntax instead of Jinja — no logic or loops, but no code execution from user data.
+- Q: Why fail on unexpected variables? A: a typo (`contxt`) would otherwise silently render an empty or
+  stale prompt and skew every eval score; failing fast surfaces it before any tokens are spent.
