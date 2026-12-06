@@ -20,7 +20,7 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
     against compose Postgres (pgvector extension enabled); `/health` reports DB status; logs are JSON;
     `/docs` serves the OpenAPI schema; tests cover config loading and health.
 
-- [ ] **T02 [core] Auth and tenancy** — JWT (access + refresh), users, organizations, projects, basic roles,
+- [x] **T02 [core] Auth and tenancy** — JWT (access + refresh), users, organizations, projects, basic roles,
   hashed API keys for CLI/CI use.
   - Done when: register/login/refresh endpoints work; passwords and API keys are stored hashed; every
     resource is scoped to an organization/project; role checks (owner/member/viewer) are enforced;
