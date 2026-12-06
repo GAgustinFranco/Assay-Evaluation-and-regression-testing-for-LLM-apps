@@ -32,7 +32,7 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
     every change creates a new immutable version; a deterministic dev/holdout split is stored per version;
     holdout cases are excluded from prompt-tuning flows; tests cover CSV validation and immutability.
 
-- [ ] **T04 [core] Prompts** — CRUD with immutable versions, template variables, diff endpoint.
+- [x] **T04 [core] Prompts** — CRUD with immutable versions, template variables, diff endpoint.
   - Done when: prompt versions are immutable; variables are extracted and validated at render time;
     a diff endpoint returns a unified diff between two versions; tests cover rendering and missing variables.
 
