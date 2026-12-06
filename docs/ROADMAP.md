@@ -51,7 +51,7 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
 
 ## Evaluation engine
 
-- [ ] **T07 [core] Deterministic checks** — JSON validity against schema, contains/not-contains, length, regex;
+- [x] **T07 [core] Deterministic checks** — JSON validity against schema, contains/not-contains, length, regex;
   results stored per case.
   - Done when: checks are configured per dataset/run, executed after generation and stored per result
     with pass/fail and details; unit tests cover each check type including edge cases.

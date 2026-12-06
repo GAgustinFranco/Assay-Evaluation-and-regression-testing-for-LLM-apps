@@ -24,6 +24,7 @@ from app.models import Dataset, Prompt, ResultStatus, Role, Run, RunResult, RunS
 from app.providers.factory import default_model
 from app.services import datasets as dataset_service
 from app.services import prompts as prompt_service
+from app.services.checks import CheckList, CheckResult, CheckSpec, parse_checks
 from app.services.queue import JobQueue
 from app.services.runs import RunConfigError, create_run, result_counts, transition
 
@@ -51,6 +52,9 @@ class RunCreate(BaseModel):
     )
     temperature: float = Field(default=0.0, ge=0.0, le=2.0)
     max_tokens: int | None = Field(default=None, ge=1, le=32_000)
+    checks: CheckList | None = Field(
+        default=None, description="Deterministic checks. Default: the dataset's checks."
+    )
 
 
 class RunOut(BaseModel):
@@ -66,6 +70,7 @@ class RunOut(BaseModel):
     temperature: float
     max_tokens: int | None
     total_cases: int
+    checks: list[CheckSpec]
     done_cases: int = 0
     failed_cases: int = 0
     error: str | None
@@ -91,6 +96,8 @@ class ResultOut(BaseModel):
     latency_ms: float
     cost_usd: float
     attempts: int
+    checks: list[CheckResult]
+    checks_passed: bool | None
     created_at: datetime
 
 
@@ -155,6 +162,7 @@ async def start_run(
             temperature=body.temperature,
             max_tokens=body.max_tokens,
             user_id=user.id,
+            checks=body.checks if body.checks is not None else parse_checks(dataset.checks),
         )
     except RunConfigError as exc:
         raise _unprocessable(str(exc)) from exc

@@ -4,6 +4,8 @@ Roles: viewers read, members create versions/import, owners archive datasets.
 """
 
 import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Annotated, Any
 
@@ -22,6 +24,7 @@ from app.api.deps import (
     utcnow,
 )
 from app.models import Dataset, DatasetCase, DatasetVersion, Role, Split
+from app.services.checks import CheckList, CheckSpec, dump_checks
 from app.services.datasets import (
     MAX_CSV_BYTES,
     CaseUse,
@@ -48,11 +51,13 @@ class DatasetCreate(BaseModel):
     description: str = Field(default="", max_length=2000)
     holdout_fraction: float = Field(default=0.2, ge=0.0, le=0.5)
     cases: UniqueCases = []
+    checks: CheckList = Field(default=[], description="Default deterministic checks for runs.")
 
 
 class DatasetUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=2000)
+    checks: CheckList | None = None
 
 
 class DatasetOut(BaseModel):
@@ -64,6 +69,7 @@ class DatasetOut(BaseModel):
     description: str
     holdout_fraction: float
     latest_version: int
+    checks: list[CheckSpec]
     created_at: datetime
 
 
@@ -115,9 +121,14 @@ async def _version(session: AsyncSession, dataset: Dataset, number: int) -> Data
     return version
 
 
-async def _commit(session: AsyncSession, conflict: str) -> None:
-    """Commit, turning unique-constraint races/duplicates into 409."""
+@asynccontextmanager
+async def _saving(session: AsyncSession, conflict: str) -> AsyncIterator[None]:
+    """Run the writes in the block, then commit; unique-constraint races/duplicates become 409.
+
+    `create_version` flushes inside the block, so the IntegrityError can surface there too.
+    """
     try:
+        yield
         await session.commit()
     except IntegrityError as exc:
         await session.rollback()
@@ -145,10 +156,11 @@ async def create_dataset(
         description=body.description,
         holdout_fraction=body.holdout_fraction,
         latest_version=0,
+        checks=dump_checks(body.checks),
     )
-    session.add(dataset)
-    await create_version(session, dataset, body.cases, note="Initial version", user_id=user.id)
-    await _commit(session, "Dataset name already exists")
+    async with _saving(session, "Dataset name already exists"):
+        session.add(dataset)
+        await create_version(session, dataset, body.cases, note="Initial version", user_id=user.id)
     await session.refresh(dataset)
     return dataset
 
@@ -180,7 +192,10 @@ async def update_dataset(
         dataset.name = body.name
     if body.description is not None:
         dataset.description = body.description
-    await _commit(session, "Dataset name already exists")
+    if body.checks is not None:  # metadata, not content: runs keep their own snapshot
+        dataset.checks = dump_checks(body.checks)
+    async with _saving(session, "Dataset name already exists"):
+        pass  # the changes above are flushed by the commit
     return dataset
 
 
@@ -203,10 +218,10 @@ async def add_version(
     session: SessionDep,
 ) -> DatasetVersion:
     dataset = await _dataset(session, access, dataset_id)
-    version = await create_version(
-        session, dataset, body.cases, mode=body.mode, note=body.note, user_id=user.id
-    )
-    await _commit(session, "Concurrent dataset update; retry")
+    async with _saving(session, "Concurrent dataset update; retry"):
+        version = await create_version(
+            session, dataset, body.cases, mode=body.mode, note=body.note, user_id=user.id
+        )
     await session.refresh(version)  # load server-generated created_at
     return version
 
@@ -243,8 +258,10 @@ async def import_csv(
             "errors": [error.model_dump() for error in exc.errors],
         }
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=detail) from exc
-    version = await create_version(session, dataset, cases, mode=mode, note=note, user_id=user.id)
-    await _commit(session, "Concurrent dataset update; retry")
+    async with _saving(session, "Concurrent dataset update; retry"):
+        version = await create_version(
+            session, dataset, cases, mode=mode, note=note, user_id=user.id
+        )
     await session.refresh(version)  # load server-generated created_at
     return version
 

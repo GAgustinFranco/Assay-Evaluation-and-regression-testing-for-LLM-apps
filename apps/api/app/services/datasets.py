@@ -173,14 +173,20 @@ async def create_version(
     note: str = "",
     user_id: uuid.UUID | None = None,
 ) -> DatasetVersion:
-    """Add a new immutable snapshot (not committed). Concurrent writers collide on the
-    (dataset_id, version) unique constraint, which callers report as 409."""
+    """Add a new immutable snapshot (flushed, not committed). Concurrent writers collide on the
+    (dataset_id, version) unique constraint (IntegrityError), which callers report as 409.
+
+    The models declare no `relationship()`, so SQLAlchemy does not know that cases depend on their
+    version and may INSERT them first in one flush. Flushing each parent before adding its
+    children makes the order explicit (Postgres rejects a case whose version row is missing).
+    """
     if mode is VersionMode.MERGE:
         # dict keeps insertion order: existing cases first, new keys appended at the end.
         merged = {case_key(case): case for case in await latest_cases(session, dataset)}
         merged.update({case_key(case): case for case in cases})
         cases = list(merged.values())
 
+    await session.flush()  # the dataset row must exist before its version references it
     dataset.latest_version += 1
     version = DatasetVersion(
         id=uuid.uuid4(),
@@ -207,7 +213,9 @@ async def create_version(
         )
     version.holdout_count = sum(row.split is Split.HOLDOUT for row in rows)
     session.add(version)
+    await session.flush()  # the version row must exist before its cases reference it
     session.add_all(rows)
+    await session.flush()
     return version
 
 

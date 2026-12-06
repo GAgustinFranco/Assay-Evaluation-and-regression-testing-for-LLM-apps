@@ -8,8 +8,20 @@ worker crashes) never stores two results for the same case.
 import enum
 import uuid
 from datetime import datetime
+from typing import Any
 
-from sqlalchemy import DateTime, Enum, Float, ForeignKey, Integer, String, Text, func
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    Enum,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -61,6 +73,8 @@ class Run(Base):
     temperature: Mapped[float] = mapped_column(Float)
     max_tokens: Mapped[int | None] = mapped_column(Integer)
     total_cases: Mapped[int] = mapped_column(Integer)
+    # Snapshot of the deterministic checks used (the dataset's defaults can change later).
+    checks: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     error: Mapped[str | None] = mapped_column(Text)
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
@@ -91,4 +105,7 @@ class RunResult(Base):
     latency_ms: Mapped[float] = mapped_column(Float, default=0.0)
     cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
     attempts: Mapped[int] = mapped_column(Integer, default=1)
+    # One {name, type, passed, details} per configured check; empty if generation failed.
+    checks: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    checks_passed: Mapped[bool | None] = mapped_column(Boolean)  # None: no checks ran
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

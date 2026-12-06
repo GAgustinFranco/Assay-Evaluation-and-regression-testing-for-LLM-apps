@@ -58,3 +58,11 @@ interview question with a short answer.
 - Trade-off: cancel = status flag that pending jobs check (simple, no Redis bookkeeping) vs. aborting each job.
 - Q: Why idempotency if the queue dedups job ids? A: queues are at-least-once (crashes, retries, expired
   ids); only the DB unique constraint guarantees one result even when two copies race.
+
+## T07 — Deterministic checks (+ FK insert-order fix)
+- Concepts: Pydantic discriminated union (`type` picks the model; bad regex/JSON Schema → 422 at config
+  time); checks run in the same job right after generation; run snapshots the dataset's default checks.
+- Fix: models have no `relationship()`, so one flush may INSERT children before parents (FK violation on
+  Postgres); flush parents first, and tests run SQLite with `PRAGMA foreign_keys=ON` to catch it.
+- Trade-off: check outcomes as a JSON column on the result (simple, one row) vs. a table (easier SQL stats).
+- Q: Why deterministic checks before an LLM judge? A: free, exact, reproducible; the judge is for semantics.

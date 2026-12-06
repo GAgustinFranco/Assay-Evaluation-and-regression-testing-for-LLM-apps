@@ -1,13 +1,15 @@
 """Dataset API: CRUD, immutable versions, CSV import, holdout exclusion, roles and tenancy."""
 
+import uuid
 from typing import Any
 
 import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
 
-from app.models import DatasetCase, DatasetVersion
+from app.models import DatasetCase, DatasetVersion, Split
 from app.models.dataset import ImmutableRecordError
 from tests.conftest import register
 from tests.test_tenancy_api import _join, _project
@@ -212,3 +214,42 @@ async def test_roles_and_tenant_isolation(api: AsyncClient, owner: dict[str, Any
         f"/projects/{other_project}/datasets/{dataset['id']}", headers=outsider["headers"]
     )
     assert cross.status_code == 404
+
+
+async def test_foreign_keys_enforced_and_parents_inserted_first(
+    api: AsyncClient, db_app: FastAPI, owner: dict[str, Any]
+) -> None:
+    """Regression (T03): on Postgres, cases were flushed before their version row (FK violation
+    reported as a misleading 409). Tests now run SQLite with foreign keys on, like Postgres."""
+    async with db_app.state.sessionmaker() as session:
+        assert await session.scalar(text("PRAGMA foreign_keys")) == 1
+        session.add(
+            DatasetCase(
+                version_id=uuid.uuid4(),  # no such version
+                key="orphan",
+                position=0,
+                question="Q?",
+                expected_answer="A",
+                category="general",
+                split=Split.DEV,
+            )
+        )
+        with pytest.raises(IntegrityError):
+            await session.flush()
+
+    pid, headers = owner["project_id"], owner["headers"]
+    dataset = await _dataset(api, owner, pid, cases=_cases(5))
+    added = await api.post(
+        f"/projects/{pid}/datasets/{dataset['id']}/versions",
+        json={
+            "cases": [{"question": "New?", "expected_answer": "Yes", "category": "math"}],
+            "mode": "merge",
+        },
+        headers=headers,
+    )
+    assert added.status_code == 201, added.text
+    assert added.json()["case_count"] == 6
+    prompt = await api.post(
+        f"/projects/{pid}/prompts", json={"name": "qa", "template": "Q: {{ q }}"}, headers=headers
+    )
+    assert prompt.status_code == 201, prompt.text
