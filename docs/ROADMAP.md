@@ -26,7 +26,7 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
     resource is scoped to an organization/project; role checks (owner/member/viewer) are enforced;
     API-key auth works for CI endpoints; tests cover token expiry, role denial and cross-tenant isolation.
 
-- [ ] **T03 [core] Datasets** — CRUD, CSV import with validation, immutable versioning, categories,
+- [x] **T03 [core] Datasets** — CRUD, CSV import with validation, immutable versioning, categories,
   dev/holdout split (holdout is never used to tune prompts).
   - Done when: cases have question, expected answer and category; CSV import reports row-level errors;
     every change creates a new immutable version; a deterministic dev/holdout split is stored per version;

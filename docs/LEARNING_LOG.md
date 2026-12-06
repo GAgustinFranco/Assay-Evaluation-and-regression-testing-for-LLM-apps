@@ -26,3 +26,11 @@ interview question with a short answer.
 - Trade-off: stateless refresh tokens (no DB table) — simple, but can't be revoked before expiry.
 - Q: 404 or 403 for another tenant's resource? A: 404 — it hides whether the id exists; 403 is
   reserved for members whose role is too low.
+
+## T03 — Datasets
+- Concepts: immutable snapshots (`DatasetVersion` + copied cases) guarded by SQLAlchemy mapper events;
+  `Annotated[list[CaseIn], AfterValidator(...)]` reusable validated types; stdlib `csv` + Pydantic per-row errors.
+- Split: `sha256(dataset_id:key)` bucket < fraction → holdout; stable keys keep each case's split across versions.
+- Trade-off: full copy per version (simple, trivially immutable) vs. deltas (less storage, harder reads).
+- Q: Why a holdout set? A: tuning prompts on the same cases you report on overfits them; holdout gives an
+  unbiased final score, so tuning flows read cases only through `cases_for(use="tuning")` (dev only).

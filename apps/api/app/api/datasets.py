@@ -1,0 +1,293 @@
+"""Project-scoped datasets: metadata CRUD, immutable versions, CSV import and case listing.
+
+Roles: viewers read, members create versions/import, owners archive datasets.
+"""
+
+import uuid
+from datetime import datetime
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.deps import (
+    CurrentUser,
+    ProjectAccess,
+    SessionDep,
+    not_found,
+    require_project_role,
+    utcnow,
+)
+from app.models import Dataset, DatasetCase, DatasetVersion, Role, Split
+from app.services.datasets import (
+    MAX_CSV_BYTES,
+    CaseUse,
+    CsvImportError,
+    UniqueCases,
+    VersionMode,
+    cases_for,
+    create_version,
+    get_version,
+    parse_csv,
+)
+
+router = APIRouter(prefix="/projects/{project_id}/datasets", tags=["datasets"])
+
+ProjectViewer = Annotated[ProjectAccess, Depends(require_project_role(Role.VIEWER))]
+ProjectMember = Annotated[ProjectAccess, Depends(require_project_role(Role.MEMBER))]
+ProjectOwner = Annotated[ProjectAccess, Depends(require_project_role(Role.OWNER))]
+
+Note = Annotated[str, Field(max_length=500)]
+
+
+class DatasetCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    description: str = Field(default="", max_length=2000)
+    holdout_fraction: float = Field(default=0.2, ge=0.0, le=0.5)
+    cases: UniqueCases = []
+
+
+class DatasetUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=2000)
+
+
+class DatasetOut(BaseModel):
+    model_config = {"from_attributes": True}
+
+    id: uuid.UUID
+    project_id: uuid.UUID
+    name: str
+    description: str
+    holdout_fraction: float
+    latest_version: int
+    created_at: datetime
+
+
+class VersionCreate(BaseModel):
+    cases: UniqueCases
+    mode: VersionMode = VersionMode.REPLACE
+    note: Note = ""
+
+
+class VersionOut(BaseModel):
+    model_config = {"from_attributes": True}
+
+    id: uuid.UUID
+    dataset_id: uuid.UUID
+    version: int
+    note: str
+    case_count: int
+    holdout_count: int
+    created_by_id: uuid.UUID | None
+    created_at: datetime
+
+
+class VersionDetail(VersionOut):
+    categories: dict[str, int]
+
+
+class CaseOut(BaseModel):
+    model_config = {"from_attributes": True}
+
+    key: str
+    position: int
+    question: str
+    expected_answer: str
+    category: str
+    split: Split
+
+
+async def _dataset(session: AsyncSession, access: ProjectAccess, dataset_id: uuid.UUID) -> Dataset:
+    dataset = await session.get(Dataset, dataset_id)
+    if dataset is None or dataset.project_id != access.project.id or dataset.archived_at:
+        raise not_found("Dataset")
+    return dataset
+
+
+async def _version(session: AsyncSession, dataset: Dataset, number: int) -> DatasetVersion:
+    version = await get_version(session, dataset, number)
+    if version is None:
+        raise not_found("Dataset version")
+    return version
+
+
+async def _commit(session: AsyncSession, conflict: str) -> None:
+    """Commit, turning unique-constraint races/duplicates into 409."""
+    try:
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=conflict) from exc
+
+
+async def _name_taken(session: AsyncSession, project_id: uuid.UUID, name: str) -> bool:
+    existing = await session.scalar(
+        select(Dataset.id).where(Dataset.project_id == project_id, Dataset.name == name)
+    )
+    return existing is not None
+
+
+@router.post("", response_model=DatasetOut, status_code=status.HTTP_201_CREATED)
+async def create_dataset(
+    body: DatasetCreate, access: ProjectMember, user: CurrentUser, session: SessionDep
+) -> Dataset:
+    """Create a dataset and its version 1 (possibly empty)."""
+    if await _name_taken(session, access.project.id, body.name):
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Dataset name already exists")
+    dataset = Dataset(
+        id=uuid.uuid4(),
+        project_id=access.project.id,
+        name=body.name,
+        description=body.description,
+        holdout_fraction=body.holdout_fraction,
+        latest_version=0,
+    )
+    session.add(dataset)
+    await create_version(session, dataset, body.cases, note="Initial version", user_id=user.id)
+    await _commit(session, "Dataset name already exists")
+    await session.refresh(dataset)
+    return dataset
+
+
+@router.get("", response_model=list[DatasetOut])
+async def list_datasets(access: ProjectViewer, session: SessionDep) -> list[Dataset]:
+    result = await session.scalars(
+        select(Dataset)
+        .where(Dataset.project_id == access.project.id, Dataset.archived_at.is_(None))
+        .order_by(Dataset.created_at, Dataset.name)
+    )
+    return list(result)
+
+
+@router.get("/{dataset_id}", response_model=DatasetOut)
+async def get_dataset(dataset_id: uuid.UUID, access: ProjectViewer, session: SessionDep) -> Dataset:
+    return await _dataset(session, access, dataset_id)
+
+
+@router.patch("/{dataset_id}", response_model=DatasetOut)
+async def update_dataset(
+    dataset_id: uuid.UUID, body: DatasetUpdate, access: ProjectMember, session: SessionDep
+) -> Dataset:
+    """Edit metadata only: content changes go through new versions."""
+    dataset = await _dataset(session, access, dataset_id)
+    if body.name is not None and body.name != dataset.name:
+        if await _name_taken(session, access.project.id, body.name):
+            raise HTTPException(status.HTTP_409_CONFLICT, detail="Dataset name already exists")
+        dataset.name = body.name
+    if body.description is not None:
+        dataset.description = body.description
+    await _commit(session, "Dataset name already exists")
+    return dataset
+
+
+@router.delete("/{dataset_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def archive_dataset(dataset_id: uuid.UUID, access: ProjectOwner, session: SessionDep) -> None:
+    """Soft delete: hidden from the API, but versions remain for runs that used them."""
+    dataset = await _dataset(session, access, dataset_id)
+    dataset.archived_at = utcnow()
+    await session.commit()
+
+
+@router.post(
+    "/{dataset_id}/versions", response_model=VersionOut, status_code=status.HTTP_201_CREATED
+)
+async def add_version(
+    dataset_id: uuid.UUID,
+    body: VersionCreate,
+    access: ProjectMember,
+    user: CurrentUser,
+    session: SessionDep,
+) -> DatasetVersion:
+    dataset = await _dataset(session, access, dataset_id)
+    version = await create_version(
+        session, dataset, body.cases, mode=body.mode, note=body.note, user_id=user.id
+    )
+    await _commit(session, "Concurrent dataset update; retry")
+    await session.refresh(version)  # load server-generated created_at
+    return version
+
+
+@router.post(
+    "/{dataset_id}/import",
+    response_model=VersionOut,
+    status_code=status.HTTP_201_CREATED,
+    # The body is raw CSV (not JSON), so we document it by hand for OpenAPI.
+    openapi_extra={
+        "requestBody": {"required": True, "content": {"text/csv": {"schema": {"type": "string"}}}}
+    },
+    responses={422: {"description": "Row-level CSV validation errors; nothing is imported"}},
+)
+async def import_csv(
+    dataset_id: uuid.UUID,
+    request: Request,
+    access: ProjectMember,
+    user: CurrentUser,
+    session: SessionDep,
+    mode: VersionMode = VersionMode.REPLACE,
+    note: Annotated[str, Query(max_length=500)] = "CSV import",
+) -> DatasetVersion:
+    """Import `question,expected_answer,category[,key]` rows as a new version (all or nothing)."""
+    dataset = await _dataset(session, access, dataset_id)
+    data = await request.body()
+    if len(data) > MAX_CSV_BYTES:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="CSV too large")
+    try:
+        cases = parse_csv(data)
+    except CsvImportError as exc:
+        detail: dict[str, Any] = {
+            "message": "CSV validation failed; nothing was imported",
+            "errors": [error.model_dump() for error in exc.errors],
+        }
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=detail) from exc
+    version = await create_version(session, dataset, cases, mode=mode, note=note, user_id=user.id)
+    await _commit(session, "Concurrent dataset update; retry")
+    await session.refresh(version)  # load server-generated created_at
+    return version
+
+
+@router.get("/{dataset_id}/versions", response_model=list[VersionOut])
+async def list_versions(
+    dataset_id: uuid.UUID, access: ProjectViewer, session: SessionDep
+) -> list[DatasetVersion]:
+    dataset = await _dataset(session, access, dataset_id)
+    result = await session.scalars(
+        select(DatasetVersion)
+        .where(DatasetVersion.dataset_id == dataset.id)
+        .order_by(DatasetVersion.version)
+    )
+    return list(result)
+
+
+@router.get("/{dataset_id}/versions/{version}", response_model=VersionDetail)
+async def get_version_detail(
+    dataset_id: uuid.UUID, version: int, access: ProjectViewer, session: SessionDep
+) -> VersionDetail:
+    dataset = await _dataset(session, access, dataset_id)
+    row = await _version(session, dataset, version)
+    counts = await session.execute(
+        select(DatasetCase.category, func.count())
+        .where(DatasetCase.version_id == row.id)
+        .group_by(DatasetCase.category)
+        .order_by(DatasetCase.category)
+    )
+    categories = {category: count for category, count in counts}
+    return VersionDetail(**VersionOut.model_validate(row).model_dump(), categories=categories)
+
+
+@router.get("/{dataset_id}/versions/{version}/cases", response_model=list[CaseOut])
+async def list_cases(
+    dataset_id: uuid.UUID,
+    version: int,
+    access: ProjectViewer,
+    session: SessionDep,
+    use: CaseUse = "evaluation",
+    category: str | None = None,
+) -> list[DatasetCase]:
+    """`use=tuning` returns only dev cases: holdout never feeds prompt tuning."""
+    dataset = await _dataset(session, access, dataset_id)
+    row = await _version(session, dataset, version)
+    return await cases_for(session, row, use, category)
