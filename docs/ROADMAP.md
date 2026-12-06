@@ -56,7 +56,7 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
   - Done when: checks are configured per dataset/run, executed after generation and stored per result
     with pass/fail and details; unit tests cover each check type including edge cases.
 
-- [ ] **T08 [core] Rubric judge** — Versioned rubrics with criteria (correctness, completeness, no
+- [x] **T08 [core] Rubric judge** — Versioned rubrics with criteria (correctness, completeness, no
   hallucination) and level descriptions (correct/partial/incorrect); structured output validated with
   Pydantic; justification stored; rubric version stored; judge model distinct from evaluated model;
   position-bias mitigation for pairwise comparisons.

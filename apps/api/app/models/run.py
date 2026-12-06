@@ -75,6 +75,10 @@ class Run(Base):
     total_cases: Mapped[int] = mapped_column(Integer)
     # Snapshot of the deterministic checks used (the dataset's defaults can change later).
     checks: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    # LLM-as-judge (optional): the rubric version and a judge model distinct from `model`.
+    rubric_version_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("rubric_versions.id"))
+    judge_provider: Mapped[str | None] = mapped_column(String(32))
+    judge_model: Mapped[str | None] = mapped_column(String(200))
     error: Mapped[str | None] = mapped_column(Text)
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
@@ -108,4 +112,14 @@ class RunResult(Base):
     # One {name, type, passed, details} per configured check; empty if generation failed.
     checks: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     checks_passed: Mapped[bool | None] = mapped_column(Boolean)  # None: no checks ran
+    # Judge verdict. Rubric version and judge model are stored per result, not only on the run,
+    # so a result stays self-describing (and could be re-judged later with another rubric).
+    rubric_version_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("rubric_versions.id"))
+    judge_provider: Mapped[str | None] = mapped_column(String(32))
+    judge_model: Mapped[str | None] = mapped_column(String(200))
+    judge_score: Mapped[float | None] = mapped_column(Float)  # weighted mean of levels, 0..1
+    # One {criterion, level, score, justification} per rubric criterion.
+    judge_criteria: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON)
+    judge_attempts: Mapped[int] = mapped_column(Integer, default=0)  # 2 = needed a repair retry
+    judge_error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

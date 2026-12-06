@@ -20,6 +20,7 @@ from app.models import (
     DatasetVersion,
     PromptVersion,
     ResultStatus,
+    RubricVersion,
     Run,
     RunResult,
     RunStatus,
@@ -28,7 +29,9 @@ from app.models.run import TERMINAL_STATUSES
 from app.providers.base import Provider, ProviderError
 from app.services.checks import CheckSpec, all_passed, dump_checks, parse_checks, run_checks
 from app.services.datasets import cases_for
+from app.services.judge import JudgeError, judge_response
 from app.services.prompts import render
+from app.services.rubrics import parse_criteria
 
 # Case fields a prompt template may use. `expected_answer` is deliberately absent: showing the
 # reference answer to the model under evaluation would leak it and inflate every score.
@@ -73,8 +76,20 @@ async def create_run(
     max_tokens: int | None,
     user_id: uuid.UUID | None,
     checks: Sequence[CheckSpec] = (),
+    rubric_version: RubricVersion | None = None,
+    judge_provider: str | None = None,
+    judge_model: str | None = None,
 ) -> tuple[Run, list[DatasetCase]]:
     """Add a queued run (not committed) and return it with the cases to enqueue."""
+    if rubric_version is not None:
+        if judge_provider is None or judge_model is None:
+            raise RunConfigError("a rubric needs a judge provider and model")
+        # A model grading its own answers is biased towards them (self-preference bias).
+        if (judge_provider, judge_model) == (provider, model):
+            raise RunConfigError(
+                f"the judge model must differ from the evaluated model ({provider}/{model}); "
+                "set JUDGE_MODEL or pass judge_model"
+            )
     unknown = [name for name in prompt_version.variables if name not in CASE_VARIABLES]
     if unknown:
         raise RunConfigError(
@@ -96,6 +111,9 @@ async def create_run(
         max_tokens=max_tokens,
         total_cases=len(cases),
         checks=dump_checks(checks),
+        rubric_version_id=rubric_version.id if rubric_version else None,
+        judge_provider=judge_provider if rubric_version else None,
+        judge_model=judge_model if rubric_version else None,
         created_by_id=user_id,
     )
     session.add(run)
@@ -160,6 +178,48 @@ async def _finish_if_done(session: AsyncSession, run: Run) -> None:
             allowed_from={RunStatus.QUEUED, RunStatus.RUNNING},
             to=RunStatus.COMPLETED,
         )
+
+
+async def _judge(
+    session: AsyncSession,
+    get_provider: ProviderGetter,
+    run: Run,
+    case: DatasetCase,
+    result: RunResult,
+    *,
+    final_attempt: bool,
+) -> None:
+    """Fill the judge fields of a completed result. Judge failures never fail the result itself:
+    the generation is still valid, so they are stored in `judge_error` instead."""
+    if run.rubric_version_id is None or run.judge_provider is None or run.judge_model is None:
+        return
+    rubric_version = await session.get(RubricVersion, run.rubric_version_id)
+    if rubric_version is None:
+        return
+    result.rubric_version_id = rubric_version.id
+    result.judge_provider, result.judge_model = run.judge_provider, run.judge_model
+    try:
+        outcome = await judge_response(
+            get_provider(run.judge_provider, run.judge_model),
+            parse_criteria(rubric_version.criteria),
+            question=case.question,
+            reference=case.expected_answer,
+            response=result.output or "",
+        )
+    except ProviderError as exc:
+        # Re-raise so the queue retries the whole job (it regenerates too: nothing was stored).
+        if exc.retryable and not final_attempt:
+            raise
+        result.judge_error = str(exc)
+    except JudgeError as exc:
+        result.judge_error, result.judge_attempts = str(exc), 2
+    except Exception as exc:
+        result.judge_error = f"{type(exc).__name__}: {exc}"
+    else:
+        result.judge_score = outcome.verdict.score
+        result.judge_criteria = [item.model_dump() for item in outcome.verdict.criteria]
+        result.judge_attempts = outcome.attempts
+        result.judge_provider, result.judge_model = outcome.provider, outcome.model
 
 
 async def execute_case(
@@ -230,6 +290,7 @@ async def execute_case(
             outcomes = run_checks(generation.text, parse_checks(run.checks))
             result.checks = [outcome.model_dump() for outcome in outcomes]
             result.checks_passed = all_passed(outcomes)
+            await _judge(session, get_provider, run, case, result, final_attempt=final_attempt)
 
         session.add(result)
         try:

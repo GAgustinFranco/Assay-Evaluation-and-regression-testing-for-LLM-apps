@@ -48,6 +48,8 @@ class Settings(BaseSettings):
     llm_provider: ProviderName = "fake"
     judge_provider: ProviderName = "fake"
     embedding_provider: ProviderName = "fake"
+    # Judge model; must differ from the evaluated model. Default: see factory.default_judge_model.
+    judge_model: str | None = None
     provider_timeout_s: float = Field(default=60.0, gt=0)
     provider_max_attempts: int = Field(default=5, ge=1)
 
