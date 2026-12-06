@@ -60,6 +60,17 @@ def build_provider(name: ProviderName, settings: Settings, *, model: str | None 
     )
 
 
+def default_model(name: ProviderName, settings: Settings) -> str:
+    """The generation model `build_provider` uses when no override is given."""
+    models: dict[ProviderName, str] = {
+        "fake": "fake-model",
+        "ollama": settings.ollama_model,
+        "gemini": settings.gemini_model,
+        "groq": settings.groq_model,
+    }
+    return models[name]
+
+
 def provider_for(role: Role, settings: Settings, *, model: str | None = None) -> Provider:
     """The provider configured for a role: the evaluated LLM, the judge, or embeddings."""
     names: dict[Role, ProviderName] = {

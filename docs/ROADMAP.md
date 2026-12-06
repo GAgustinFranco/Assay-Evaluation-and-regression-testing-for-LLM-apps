@@ -43,7 +43,7 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
     limiter exists; every call returns text, tokens, latency and estimated cost; the fake provider is
     deterministic; tests use mocked HTTP (no network).
 
-- [ ] **T06 [core] Runs** — Run/Result models, ARQ worker, states, retries, cancellation, idempotency.
+- [x] **T06 [core] Runs** — Run/Result models, ARQ worker, states, retries, cancellation, idempotency.
   Add api/worker services to compose.
   - Done when: creating a run enqueues ARQ jobs per case; states go queued → running →
     completed/failed/cancelled; cancellation stops pending work; re-enqueued jobs don't duplicate results
