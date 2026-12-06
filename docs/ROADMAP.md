@@ -36,7 +36,7 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
   - Done when: prompt versions are immutable; variables are extracted and validated at render time;
     a diff endpoint returns a unified diff between two versions; tests cover rendering and missing variables.
 
-- [ ] **T05 [core] Provider layer** — Common protocol, adapters for Ollama/Gemini/Groq + fake provider,
+- [x] **T05 [core] Provider layer** — Common protocol, adapters for Ollama/Gemini/Groq + fake provider,
   retries, exponential backoff, rate limiting, token/latency/cost tracking, embeddings support.
   - Done when: one `Provider` protocol (generate + embed) with four adapters selected via env vars;
     429/5xx are retried with exponential backoff + jitter and `Retry-After` is honored; a client-side rate

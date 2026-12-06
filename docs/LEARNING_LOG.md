@@ -42,3 +42,11 @@ interview question with a short answer.
 - Trade-off: tiny regex syntax instead of Jinja — no logic or loops, but no code execution from user data.
 - Q: Why fail on unexpected variables? A: a typo (`contxt`) would otherwise silently render an empty or
   stale prompt and skew every eval score; failing fast surfaces it before any tokens are spent.
+
+## T05 — Provider layer
+- Concepts: `typing.Protocol` (structural typing: adapters match by shape, no base class); retries on
+  408/429/5xx with exponential backoff + full jitter, honoring `Retry-After`; token-bucket rate limiter.
+- Every call returns a frozen `Generation`/`Embeddings` with text, tokens, latency and estimated cost.
+- Trade-off: plain httpx REST calls instead of vendor SDKs — more parsing code, but one retry/limit path
+  and trivial offline tests with `httpx.MockTransport`.
+- Q: Why jitter? A: without it, clients throttled together retry in lockstep and hit the 429 again.
