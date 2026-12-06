@@ -5,7 +5,11 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.api.auth import router as auth_router
+from app.api.ci import router as ci_router
 from app.api.health import router as health_router
+from app.api.organizations import router as organizations_router
+from app.api.projects import router as projects_router
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.db.session import create_engine, create_sessionmaker
@@ -34,6 +38,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.sessionmaker = create_sessionmaker(engine)
 
     app.include_router(health_router)
+    app.include_router(auth_router)
+    app.include_router(organizations_router)
+    app.include_router(projects_router)
+    app.include_router(ci_router)
     return app
 
 

@@ -18,3 +18,11 @@ interview question with a short answer.
 - Trade-off: stdlib `logging` + a small JSON formatter instead of structlog — one less dep, fewer features.
 - Q: Liveness vs readiness? A: liveness = process alive; readiness = can serve (DB reachable). `/health`
   returns 503 when the DB is down so load balancers stop routing traffic to it.
+
+## T02 — Auth and tenancy
+- Concepts: JWT access (15 min) + refresh (7 d) with a `type` claim and pinned algorithm; stdlib `scrypt`
+  (salted, memory-hard) for passwords vs SHA-256 for high-entropy API keys (indexed lookup by hash).
+- FastAPI dependency factories (`require_org_role(Role.OWNER)`) + `Annotated` aliases enforce tenancy per route.
+- Trade-off: stateless refresh tokens (no DB table) — simple, but can't be revoked before expiry.
+- Q: 404 or 403 for another tenant's resource? A: 404 — it hides whether the id exists; 403 is
+  reserved for members whose role is too low.
