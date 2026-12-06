@@ -71,6 +71,16 @@ def default_model(name: ProviderName, settings: Settings) -> str:
     return models[name]
 
 
+def default_judge_model(settings: Settings) -> str:
+    """JUDGE_MODEL, else the judge provider's default model ("fake-judge" for fake, so the default
+    offline setup already uses a judge distinct from the evaluated "fake-model")."""
+    if settings.judge_model:
+        return settings.judge_model
+    if settings.judge_provider == "fake":
+        return "fake-judge"
+    return default_model(settings.judge_provider, settings)
+
+
 def provider_for(role: Role, settings: Settings, *, model: str | None = None) -> Provider:
     """The provider configured for a role: the evaluated LLM, the judge, or embeddings."""
     names: dict[Role, ProviderName] = {

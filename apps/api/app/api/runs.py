@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,11 +20,13 @@ from app.api.deps import (
     not_found,
     require_project_role,
 )
-from app.models import Dataset, Prompt, ResultStatus, Role, Run, RunResult, RunStatus
-from app.providers.factory import default_model
+from app.models import Dataset, Prompt, ResultStatus, Role, Rubric, Run, RunResult, RunStatus
+from app.providers.factory import default_judge_model, default_model
 from app.services import datasets as dataset_service
 from app.services import prompts as prompt_service
+from app.services import rubrics as rubric_service
 from app.services.checks import CheckList, CheckResult, CheckSpec, parse_checks
+from app.services.judge import ScoredCriterion
 from app.services.queue import JobQueue
 from app.services.runs import RunConfigError, create_run, result_counts, transition
 
@@ -55,6 +57,17 @@ class RunCreate(BaseModel):
     checks: CheckList | None = Field(
         default=None, description="Deterministic checks. Default: the dataset's checks."
     )
+    rubric_id: uuid.UUID | None = Field(default=None, description="Enables the LLM judge.")
+    rubric_version: int | None = Field(default=None, ge=1, description="Default: latest.")
+    judge_model: str | None = Field(
+        default=None, max_length=200, description="Default: JUDGE_MODEL or the judge's default."
+    )
+
+    @model_validator(mode="after")
+    def _judge_needs_rubric(self) -> "RunCreate":
+        if self.rubric_id is None and (self.rubric_version or self.judge_model):
+            raise ValueError("rubric_version and judge_model require rubric_id")
+        return self
 
 
 class RunOut(BaseModel):
@@ -71,6 +84,9 @@ class RunOut(BaseModel):
     max_tokens: int | None
     total_cases: int
     checks: list[CheckSpec]
+    rubric_version_id: uuid.UUID | None
+    judge_provider: str | None
+    judge_model: str | None
     done_cases: int = 0
     failed_cases: int = 0
     error: str | None
@@ -98,6 +114,13 @@ class ResultOut(BaseModel):
     attempts: int
     checks: list[CheckResult]
     checks_passed: bool | None
+    rubric_version_id: uuid.UUID | None
+    judge_provider: str | None
+    judge_model: str | None
+    judge_score: float | None
+    judge_criteria: list[ScoredCriterion] | None
+    judge_attempts: int
+    judge_error: str | None
     created_at: datetime
 
 
@@ -150,6 +173,16 @@ async def start_run(
     )
     if prompt_version is None:
         raise not_found("Prompt version")
+    rubric_version = None
+    if body.rubric_id is not None:
+        rubric = await session.get(Rubric, body.rubric_id)
+        if rubric is None or rubric.project_id != access.project.id:
+            raise not_found("Rubric")
+        rubric_version = await rubric_service.get_version(
+            session, rubric, body.rubric_version or rubric.latest_version
+        )
+        if rubric_version is None:
+            raise not_found("Rubric version")
 
     try:
         run, cases = await create_run(
@@ -163,6 +196,9 @@ async def start_run(
             max_tokens=body.max_tokens,
             user_id=user.id,
             checks=body.checks if body.checks is not None else parse_checks(dataset.checks),
+            rubric_version=rubric_version,
+            judge_provider=settings.judge_provider,
+            judge_model=body.judge_model or default_judge_model(settings),
         )
     except RunConfigError as exc:
         raise _unprocessable(str(exc)) from exc

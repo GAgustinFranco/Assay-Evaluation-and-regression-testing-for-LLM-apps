@@ -5,6 +5,7 @@ from app.models.dataset import Dataset, DatasetCase, DatasetVersion, Split
 from app.models.organization import Membership, Organization, Role
 from app.models.project import Project
 from app.models.prompt import Prompt, PromptVersion
+from app.models.rubric import Rubric, RubricVersion
 from app.models.run import ResultStatus, Run, RunResult, RunStatus
 from app.models.user import User
 
@@ -20,6 +21,8 @@ __all__ = [
     "PromptVersion",
     "ResultStatus",
     "Role",
+    "Rubric",
+    "RubricVersion",
     "Run",
     "RunResult",
     "RunStatus",

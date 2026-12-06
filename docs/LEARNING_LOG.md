@@ -66,3 +66,11 @@ interview question with a short answer.
   Postgres); flush parents first, and tests run SQLite with `PRAGMA foreign_keys=ON` to catch it.
 - Trade-off: check outcomes as a JSON column on the result (simple, one row) vs. a table (easier SQL stats).
 - Q: Why deterministic checks before an LLM judge? A: free, exact, reproducible; the judge is for semantics.
+
+## T08 — Rubric judge
+- Concepts: immutable rubric versions (criteria + scored levels); judge reply parsed into Pydantic models,
+  lenient about wrappers (fences/prose), strict about content, plus one repair retry showing the error.
+- Pairwise judging asks in both orders (A,B) and (B,A); disagreement → tie flagged `consistent=false`.
+- Trade-off: judge failures go to `judge_error` on a completed result (generation kept) vs. failing the case.
+- Q: Why must the judge differ from the evaluated model? A: self-preference bias — models rate their own
+  style higher; a distinct judge (and justification-before-level) makes scores more trustworthy.
