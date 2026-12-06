@@ -5,6 +5,7 @@ description = "Assay API: evaluation and regression testing for LLM apps"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "alembic>=1.14",
+    "arq>=0.26",
     "asyncpg>=0.30",
     "fastapi>=0.115",
     "httpx>=0.28",

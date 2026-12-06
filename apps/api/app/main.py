@@ -12,9 +12,11 @@ from app.api.health import router as health_router
 from app.api.organizations import router as organizations_router
 from app.api.projects import router as projects_router
 from app.api.prompts import router as prompts_router
+from app.api.runs import router as runs_router
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.db.session import create_engine, create_sessionmaker
+from app.services.queue import ArqJobQueue
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -23,10 +25,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     configure_logging(settings.log_level)
 
     engine = create_engine(settings)
+    job_queue = ArqJobQueue(settings.redis_url)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
+        await app.state.job_queue.aclose()
         await engine.dispose()  # close pooled connections on shutdown
 
     app = FastAPI(
@@ -38,6 +42,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.engine = engine
     app.state.sessionmaker = create_sessionmaker(engine)
+    app.state.job_queue = job_queue  # tests replace it with an in-memory queue
 
     app.include_router(health_router)
     app.include_router(auth_router)
@@ -45,6 +50,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(projects_router)
     app.include_router(datasets_router)
     app.include_router(prompts_router)
+    app.include_router(runs_router)
     app.include_router(ci_router)
     return app
 

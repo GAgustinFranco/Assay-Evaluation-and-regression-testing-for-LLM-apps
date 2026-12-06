@@ -1,0 +1,225 @@
+"""Project-scoped runs: create (enqueue one job per case), list, inspect, cancel, read results.
+
+Roles: viewers read, members create and cancel runs.
+"""
+
+import uuid
+from datetime import datetime
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.deps import (
+    CurrentUser,
+    ProjectAccess,
+    SessionDep,
+    SettingsDep,
+    not_found,
+    require_project_role,
+)
+from app.models import Dataset, Prompt, ResultStatus, Role, Run, RunResult, RunStatus
+from app.providers.factory import default_model
+from app.services import datasets as dataset_service
+from app.services import prompts as prompt_service
+from app.services.queue import JobQueue
+from app.services.runs import RunConfigError, create_run, result_counts, transition
+
+router = APIRouter(prefix="/projects/{project_id}/runs", tags=["runs"])
+
+ProjectViewer = Annotated[ProjectAccess, Depends(require_project_role(Role.VIEWER))]
+ProjectMember = Annotated[ProjectAccess, Depends(require_project_role(Role.MEMBER))]
+
+
+def get_job_queue(request: Request) -> JobQueue:
+    queue: JobQueue = request.app.state.job_queue
+    return queue
+
+
+QueueDep = Annotated[JobQueue, Depends(get_job_queue)]
+
+
+class RunCreate(BaseModel):
+    dataset_id: uuid.UUID
+    dataset_version: int | None = Field(default=None, ge=1, description="Default: latest.")
+    prompt_id: uuid.UUID
+    prompt_version: int | None = Field(default=None, ge=1, description="Default: latest.")
+    model: str | None = Field(
+        default=None, max_length=200, description="Default: the configured LLM model."
+    )
+    temperature: float = Field(default=0.0, ge=0.0, le=2.0)
+    max_tokens: int | None = Field(default=None, ge=1, le=32_000)
+
+
+class RunOut(BaseModel):
+    model_config = {"from_attributes": True}
+
+    id: uuid.UUID
+    project_id: uuid.UUID
+    dataset_version_id: uuid.UUID
+    prompt_version_id: uuid.UUID
+    status: RunStatus
+    provider: str
+    model: str
+    temperature: float
+    max_tokens: int | None
+    total_cases: int
+    done_cases: int = 0
+    failed_cases: int = 0
+    error: str | None
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
+class ResultOut(BaseModel):
+    model_config = {"from_attributes": True}
+
+    id: uuid.UUID
+    case_id: uuid.UUID
+    repetition: int
+    status: ResultStatus
+    input: str
+    output: str | None
+    error: str | None
+    provider: str
+    model: str
+    input_tokens: int
+    output_tokens: int
+    latency_ms: float
+    cost_usd: float
+    attempts: int
+    created_at: datetime
+
+
+async def _run(session: AsyncSession, access: ProjectAccess, run_id: uuid.UUID) -> Run:
+    run = await session.get(Run, run_id)
+    if run is None or run.project_id != access.project.id:
+        raise not_found("Run")
+    return run
+
+
+async def _run_out(session: AsyncSession, run: Run) -> RunOut:
+    done, failed = await result_counts(session, run.id)
+    return RunOut.model_validate(run).model_copy(
+        update={"done_cases": done, "failed_cases": failed}
+    )
+
+
+def _unprocessable(detail: str) -> HTTPException:
+    return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=detail)
+
+
+@router.post(
+    "",
+    response_model=RunOut,
+    status_code=status.HTTP_201_CREATED,
+    responses={503: {"description": "Job queue unavailable; the run is marked failed"}},
+)
+async def start_run(
+    body: RunCreate,
+    access: ProjectMember,
+    user: CurrentUser,
+    session: SessionDep,
+    settings: SettingsDep,
+    queue: QueueDep,
+) -> RunOut:
+    """Create a queued run and enqueue one job per dataset case."""
+    dataset = await session.get(Dataset, body.dataset_id)
+    if dataset is None or dataset.project_id != access.project.id or dataset.archived_at:
+        raise not_found("Dataset")
+    prompt = await session.get(Prompt, body.prompt_id)
+    if prompt is None or prompt.project_id != access.project.id or prompt.archived_at:
+        raise not_found("Prompt")
+    dataset_version = await dataset_service.get_version(
+        session, dataset, body.dataset_version or dataset.latest_version
+    )
+    if dataset_version is None:
+        raise not_found("Dataset version")
+    prompt_version = await prompt_service.get_version(
+        session, prompt, body.prompt_version or prompt.latest_version
+    )
+    if prompt_version is None:
+        raise not_found("Prompt version")
+
+    try:
+        run, cases = await create_run(
+            session,
+            project_id=access.project.id,
+            dataset_version=dataset_version,
+            prompt_version=prompt_version,
+            provider=settings.llm_provider,
+            model=body.model or default_model(settings.llm_provider, settings),
+            temperature=body.temperature,
+            max_tokens=body.max_tokens,
+            user_id=user.id,
+        )
+    except RunConfigError as exc:
+        raise _unprocessable(str(exc)) from exc
+    await session.commit()  # commit before enqueueing: a fast worker must find the run
+
+    try:
+        for case in cases:
+            await queue.enqueue_case(run.id, case.id, 0)
+    except Exception as exc:
+        # Already-enqueued jobs will see the failed status and skip.
+        await transition(
+            session,
+            run.id,
+            allowed_from={RunStatus.QUEUED, RunStatus.RUNNING},
+            to=RunStatus.FAILED,
+            error=f"could not enqueue jobs: {type(exc).__name__}",
+        )
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, detail="Job queue unavailable"
+        ) from exc
+    await session.refresh(run)
+    return await _run_out(session, run)
+
+
+@router.get("", response_model=list[RunOut])
+async def list_runs(access: ProjectViewer, session: SessionDep) -> list[RunOut]:
+    runs = await session.scalars(
+        select(Run).where(Run.project_id == access.project.id).order_by(Run.created_at.desc())
+    )
+    return [await _run_out(session, run) for run in runs]
+
+
+@router.get("/{run_id}", response_model=RunOut)
+async def get_run(run_id: uuid.UUID, access: ProjectViewer, session: SessionDep) -> RunOut:
+    return await _run_out(session, await _run(session, access, run_id))
+
+
+@router.post(
+    "/{run_id}/cancel",
+    response_model=RunOut,
+    responses={409: {"description": "Run already finished"}},
+)
+async def cancel_run(run_id: uuid.UUID, access: ProjectMember, session: SessionDep) -> RunOut:
+    """Stop pending work: jobs that have not started yet see the status and skip."""
+    run = await _run(session, access, run_id)
+    cancelled = await transition(
+        session,
+        run.id,
+        allowed_from={RunStatus.QUEUED, RunStatus.RUNNING},
+        to=RunStatus.CANCELLED,
+    )
+    if not cancelled:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Run already finished")
+    await session.refresh(run)
+    return await _run_out(session, run)
+
+
+@router.get("/{run_id}/results", response_model=list[ResultOut])
+async def list_results(
+    run_id: uuid.UUID, access: ProjectViewer, session: SessionDep
+) -> list[RunResult]:
+    run = await _run(session, access, run_id)
+    results = await session.scalars(
+        select(RunResult)
+        .where(RunResult.run_id == run.id)
+        .order_by(RunResult.created_at, RunResult.idempotency_key)
+    )
+    return list(results)

@@ -50,3 +50,11 @@ interview question with a short answer.
 - Trade-off: plain httpx REST calls instead of vendor SDKs — more parsing code, but one retry/limit path
   and trivial offline tests with `httpx.MockTransport`.
 - Q: Why jitter? A: without it, clients throttled together retry in lockstep and hit the 429 again.
+
+## T06 — Runs
+- Concepts: ARQ job queue on Redis (one job per case, `ctx` dict shared via `on_startup`, `Retry(defer=)`);
+  run state machine queued → running → completed/failed/cancelled via conditional `UPDATE ... WHERE status IN`.
+- Idempotency: key `run:case:repetition` is both the ARQ `_job_id` and a UNIQUE column, so replays never duplicate.
+- Trade-off: cancel = status flag that pending jobs check (simple, no Redis bookkeeping) vs. aborting each job.
+- Q: Why idempotency if the queue dedups job ids? A: queues are at-least-once (crashes, retries, expired
+  ids); only the DB unique constraint guarantees one result even when two copies race.

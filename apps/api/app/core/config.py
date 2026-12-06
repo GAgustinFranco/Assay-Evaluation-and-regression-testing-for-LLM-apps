@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     )
     db_echo: bool = False
 
+    # Job queue (ARQ on Redis). A run's case jobs are tried at most this many times.
+    redis_url: str = "redis://localhost:6379/0"
+    run_job_max_tries: int = Field(default=3, ge=1)
+
     # Auth. SecretStr hides the value in reprs/logs; read it with .get_secret_value().
     jwt_secret: SecretStr = SecretStr(DEV_JWT_SECRET)
     jwt_algorithm: Literal["HS256"] = "HS256"

@@ -1,4 +1,4 @@
-# Local infrastructure. api/worker/web services are added once they exist (T06, T11).
+# Local stack: infrastructure plus api and worker. The web service is added in T11.
 services:
   postgres:
     image: pgvector/pgvector:pg17
@@ -27,6 +27,40 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  # API and worker share one image; settings come from .env, with hosts pointed at compose services.
+  api:
+    build: ./apps/api
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    env_file:
+      - path: .env
+        required: false
+    environment: &app-env
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-assay}:${POSTGRES_PASSWORD:-assay}@postgres:5432/${POSTGRES_DB:-assay}
+      REDIS_URL: redis://redis:6379/0
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL_DOCKER:-http://host.docker.internal:11434}
+    extra_hosts: &host-gateway
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on: &app-deps
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build: ./apps/api
+    command: arq app.worker.WorkerSettings
+    env_file:
+      - path: .env
+        required: false
+    environment: *app-env
+    extra_hosts: *host-gateway
+    depends_on:
+      <<: *app-deps
+      api:
+        condition: service_started # the api applies migrations on start
 
 volumes:
   postgres-data:
