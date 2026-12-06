@@ -120,10 +120,10 @@ def _new_version(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
 
 
-async def _commit(session: AsyncSession, conflict: str) -> None:
-    """Commit, turning unique-constraint races/duplicates into 409."""
+async def _commit(session: AsyncSession, conflict: str, *, flush_only: bool = False) -> None:
+    """Commit (or just flush), turning unique-constraint races/duplicates into 409."""
     try:
-        await session.commit()
+        await (session.flush() if flush_only else session.commit())
     except IntegrityError as exc:
         await session.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, detail=conflict) from exc
@@ -151,6 +151,9 @@ async def create_prompt(
         latest_version=0,
     )
     session.add(prompt)
+    # No relationship() links the models, so SQLAlchemy may not order the INSERTs by foreign key:
+    # flush the prompt before adding the version that references it.
+    await _commit(session, "Prompt name already exists", flush_only=True)
     _new_version(session, prompt, body.template, "Initial version", user.id)
     await _commit(session, "Prompt name already exists")
     await session.refresh(prompt)

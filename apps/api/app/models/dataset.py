@@ -12,6 +12,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import (
+    JSON,
     DateTime,
     Enum,
     Float,
@@ -52,6 +53,8 @@ class Dataset(Base):
     # Fixed at creation so a case never moves between splits across versions.
     holdout_fraction: Mapped[float] = mapped_column(Float)
     latest_version: Mapped[int] = mapped_column(Integer, default=0)
+    # Default deterministic checks for runs on this dataset (see app.services.checks).
+    checks: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     # Soft delete: versions stay readable for runs that reference them.
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

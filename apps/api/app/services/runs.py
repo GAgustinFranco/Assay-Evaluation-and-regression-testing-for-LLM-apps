@@ -8,7 +8,7 @@ two concurrent copies of the same job from both inserting. State changes use con
 
 import enum
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 
 from sqlalchemy import func, select, update
@@ -26,6 +26,7 @@ from app.models import (
 )
 from app.models.run import TERMINAL_STATUSES
 from app.providers.base import Provider, ProviderError
+from app.services.checks import CheckSpec, all_passed, dump_checks, parse_checks, run_checks
 from app.services.datasets import cases_for
 from app.services.prompts import render
 
@@ -71,6 +72,7 @@ async def create_run(
     temperature: float,
     max_tokens: int | None,
     user_id: uuid.UUID | None,
+    checks: Sequence[CheckSpec] = (),
 ) -> tuple[Run, list[DatasetCase]]:
     """Add a queued run (not committed) and return it with the cases to enqueue."""
     unknown = [name for name in prompt_version.variables if name not in CASE_VARIABLES]
@@ -93,6 +95,7 @@ async def create_run(
         temperature=temperature,
         max_tokens=max_tokens,
         total_cases=len(cases),
+        checks=dump_checks(checks),
         created_by_id=user_id,
     )
     session.add(run)
@@ -222,6 +225,11 @@ async def execute_case(
             result.output_tokens = generation.output_tokens
             result.latency_ms = generation.latency_ms
             result.cost_usd = generation.cost_usd
+            # Deterministic checks run right after generation, in the same job and transaction,
+            # so a stored result always carries its check outcomes.
+            outcomes = run_checks(generation.text, parse_checks(run.checks))
+            result.checks = [outcome.model_dump() for outcome in outcomes]
+            result.checks_passed = all_passed(outcomes)
 
         session.add(result)
         try:

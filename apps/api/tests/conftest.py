@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import event
 
 from app import models  # noqa: F401  (registers tables)
 from app.core.config import Settings
@@ -24,9 +25,18 @@ def settings(tmp_path: Path) -> Settings:
     )
 
 
+def _enable_sqlite_foreign_keys(dbapi_connection: Any, _record: Any) -> None:
+    cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA foreign_keys=ON")
+    cursor.close()
+
+
 @pytest.fixture
 async def db_app(settings: Settings) -> AsyncIterator[FastAPI]:
     app = create_app(settings)
+    # SQLite ignores foreign keys unless asked, per connection; Postgres always enforces them.
+    # Turning them on here makes tests catch insert-order bugs that would only fail on Postgres.
+    event.listen(app.state.engine.sync_engine, "connect", _enable_sqlite_foreign_keys)
     async with app.state.engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
     yield app

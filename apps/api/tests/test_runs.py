@@ -285,3 +285,75 @@ def test_idempotency_key_and_worker_wiring() -> None:
     from app.services.queue import RUN_CASE_JOB
 
     assert [f.__name__ for f in WorkerSettings.functions] == [RUN_CASE_JOB]
+
+
+async def test_deterministic_checks_run_after_generation_and_are_stored(
+    api: AsyncClient, db_app: FastAPI, queue: RecordingQueue, owner: dict[str, Any]
+) -> None:
+    pid, headers = owner["project_id"], owner["headers"]
+    dataset_url = f"/projects/{pid}/datasets/{owner['dataset_id']}"
+    defaults = [
+        {"type": "contains", "value": "fake answer", "name": "is fake"},
+        {"type": "regex", "pattern": r"Question 1\?"},
+    ]
+    patched = await api.patch(dataset_url, json={"checks": defaults}, headers=headers)
+    assert patched.status_code == 200, patched.text
+    assert [c["type"] for c in patched.json()["checks"]] == ["contains", "regex"]
+
+    # No checks in the request: the run snapshots the dataset's defaults.
+    run = (await _start(api, owner)).json()
+    assert [c["type"] for c in run["checks"]] == ["contains", "regex"]
+    await api.patch(dataset_url, json={"checks": []}, headers=headers)  # does not affect the run
+    await _run_all(db_app, queue, FakeProvider())
+
+    results = (await api.get(f"/projects/{pid}/runs/{run['id']}/results", headers=headers)).json()
+    by_question = {r["input"].split("Q: ")[1]: r for r in results}
+    passing = by_question["Question 1?"]
+    assert passing["checks_passed"] is True
+    assert [(c["name"], c["passed"]) for c in passing["checks"]] == [
+        ("is fake", True),
+        ("regex", True),
+    ]
+    failing = by_question["Question 0?"]
+    assert failing["checks_passed"] is False
+    assert failing["checks"][1]["details"] == r"no search match for /Question 1\?/"
+
+    # Checks given in the request override the defaults; a failed generation runs no checks.
+    override = await _start(api, owner, checks=[{"type": "json"}])
+    assert [c["type"] for c in override.json()["checks"]] == ["json"]
+    broken = FailingProvider(ProviderError("fake", "bad request", status_code=400))
+    await execute_case(db_app.state.sessionmaker, lambda _n, _m: broken, *queue.jobs[3])
+    await _run_all_from(db_app, queue, FakeProvider(), start=4)
+    results = (
+        await api.get(f"/projects/{pid}/runs/{override.json()['id']}/results", headers=headers)
+    ).json()
+    states = sorted((r["status"], r["checks_passed"], len(r["checks"])) for r in results)
+    assert states == [("completed", False, 1), ("completed", False, 1), ("failed", None, 0)]
+
+    # No checks at all: nothing to report.
+    plain = (await _start(api, owner)).json()
+    assert plain["checks"] == []
+    await _run_all_from(db_app, queue, FakeProvider(), start=6)
+    results = (await api.get(f"/projects/{pid}/runs/{plain['id']}/results", headers=headers)).json()
+    assert {(r["checks_passed"], len(r["checks"])) for r in results} == {(None, 0)}
+
+
+async def _run_all_from(
+    db_app: FastAPI, queue: RecordingQueue, provider: Provider, *, start: int
+) -> None:
+    for job in queue.jobs[start:]:
+        await execute_case(db_app.state.sessionmaker, lambda _n, _m: provider, *job)
+
+
+async def test_invalid_check_configs_are_rejected(
+    api: AsyncClient, queue: RecordingQueue, owner: dict[str, Any]
+) -> None:
+    bad = [{"type": "regex", "pattern": "("}]
+    assert (await _start(api, owner, checks=bad)).status_code == 422
+    created = await api.post(
+        f"/projects/{owner['project_id']}/datasets",
+        json={"name": "other", "checks": [{"type": "length", "min": 3, "max": 1}]},
+        headers=owner["headers"],
+    )
+    assert created.status_code == 422
+    assert queue.jobs == []
