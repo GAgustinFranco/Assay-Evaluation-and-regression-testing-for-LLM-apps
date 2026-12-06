@@ -79,8 +79,14 @@ async def create_run(
     rubric_version: RubricVersion | None = None,
     judge_provider: str | None = None,
     judge_model: str | None = None,
+    repetitions: int = 1,
 ) -> tuple[Run, list[DatasetCase]]:
-    """Add a queued run (not committed) and return it with the cases to enqueue."""
+    """Add a queued run (not committed) and return it with the cases to enqueue.
+
+    Each case must be enqueued once per repetition (0..repetitions-1).
+    """
+    if repetitions < 1:
+        raise RunConfigError("repetitions must be at least 1")
     if rubric_version is not None:
         if judge_provider is None or judge_model is None:
             raise RunConfigError("a rubric needs a judge provider and model")
@@ -110,6 +116,7 @@ async def create_run(
         temperature=temperature,
         max_tokens=max_tokens,
         total_cases=len(cases),
+        repetitions=repetitions,
         checks=dump_checks(checks),
         rubric_version_id=rubric_version.id if rubric_version else None,
         judge_provider=judge_provider if rubric_version else None,
@@ -159,9 +166,13 @@ async def result_counts(session: AsyncSession, run_id: uuid.UUID) -> tuple[int, 
     return int(row[0]), int(row[1])
 
 
+def expected_results(run: Run) -> int:
+    return run.total_cases * run.repetitions
+
+
 async def _finish_if_done(session: AsyncSession, run: Run) -> None:
     done, failed = await result_counts(session, run.id)
-    if done < run.total_cases:
+    if done < expected_results(run):
         return
     if failed == done:
         await transition(
