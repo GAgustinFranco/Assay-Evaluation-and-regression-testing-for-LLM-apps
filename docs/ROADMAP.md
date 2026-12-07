@@ -71,7 +71,7 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
     comparison returns the difference with CI and flags "not significant" when the CI crosses 0; the
     bootstrap tests (seeded) pass with the owner's implementation.
 
-- [ ] **T10 [core] Langfuse integration** — Optional via env vars; export provider-layer calls and per-step RAG
+- [x] **T10 [core] Langfuse integration** — Optional via env vars; export provider-layer calls and per-step RAG
   traces; never required to run the app.
   - Done when: with Langfuse env vars set, provider calls appear as generations with tokens/cost; without
     them nothing breaks and no Langfuse calls happen; own traces always persist in Postgres; tests cover

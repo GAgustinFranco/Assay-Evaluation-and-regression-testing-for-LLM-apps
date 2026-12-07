@@ -26,6 +26,7 @@ from app.models import (
     RunStatus,
 )
 from app.models.run import TERMINAL_STATUSES
+from app.observability.langfuse import trace_scope
 from app.providers.base import Provider, ProviderError
 from app.services.checks import CheckSpec, all_passed, dump_checks, parse_checks, run_checks
 from app.services.datasets import cases_for
@@ -233,6 +234,44 @@ async def _judge(
         result.judge_provider, result.judge_model = outcome.provider, outcome.model
 
 
+async def _generate(
+    session: AsyncSession,
+    get_provider: ProviderGetter,
+    run: Run,
+    case: DatasetCase,
+    result: RunResult,
+    text: str,
+    *,
+    final_attempt: bool,
+) -> None:
+    """Fill `result` with the generation, its checks and its judge verdict (or the error)."""
+    try:
+        provider = get_provider(run.provider, run.model)
+        generation = await provider.generate(
+            text, temperature=run.temperature, max_tokens=run.max_tokens
+        )
+    except ProviderError as exc:
+        if exc.retryable and not final_attempt:
+            raise
+        result.status, result.error = ResultStatus.FAILED, str(exc)
+    except Exception as exc:  # a bug or unexpected client error must not leave the run stuck
+        result.status, result.error = ResultStatus.FAILED, f"{type(exc).__name__}: {exc}"
+    else:
+        result.status = ResultStatus.COMPLETED
+        result.output = generation.text
+        result.provider, result.model = generation.provider, generation.model
+        result.input_tokens = generation.input_tokens
+        result.output_tokens = generation.output_tokens
+        result.latency_ms = generation.latency_ms
+        result.cost_usd = generation.cost_usd
+        # Deterministic checks run right after generation, in the same job and transaction,
+        # so a stored result always carries its check outcomes.
+        outcomes = run_checks(generation.text, parse_checks(run.checks))
+        result.checks = [outcome.model_dump() for outcome in outcomes]
+        result.checks_passed = all_passed(outcomes)
+        await _judge(session, get_provider, run, case, result, final_attempt=final_attempt)
+
+
 async def execute_case(
     sessionmaker: async_sessionmaker[AsyncSession],
     get_provider: ProviderGetter,
@@ -277,31 +316,13 @@ async def execute_case(
             model=run.model,
             attempts=attempt,
         )
-        try:
-            provider = get_provider(run.provider, run.model)
-            generation = await provider.generate(
-                text, temperature=run.temperature, max_tokens=run.max_tokens
+        # The generation and its judge calls form one (optional) Langfuse trace whose id derives
+        # from the idempotency key. With export disabled this only sets a ContextVar.
+        metadata = {"run_id": str(run_id), "case_id": str(case_id), "repetition": str(repetition)}
+        with trace_scope("run-case", key=key, metadata=metadata):
+            await _generate(
+                session, get_provider, run, case, result, text, final_attempt=final_attempt
             )
-        except ProviderError as exc:
-            if exc.retryable and not final_attempt:
-                raise
-            result.status, result.error = ResultStatus.FAILED, str(exc)
-        except Exception as exc:  # a bug or unexpected client error must not leave the run stuck
-            result.status, result.error = ResultStatus.FAILED, f"{type(exc).__name__}: {exc}"
-        else:
-            result.status = ResultStatus.COMPLETED
-            result.output = generation.text
-            result.provider, result.model = generation.provider, generation.model
-            result.input_tokens = generation.input_tokens
-            result.output_tokens = generation.output_tokens
-            result.latency_ms = generation.latency_ms
-            result.cost_usd = generation.cost_usd
-            # Deterministic checks run right after generation, in the same job and transaction,
-            # so a stored result always carries its check outcomes.
-            outcomes = run_checks(generation.text, parse_checks(run.checks))
-            result.checks = [outcome.model_dump() for outcome in outcomes]
-            result.checks_passed = all_passed(outcomes)
-            await _judge(session, get_provider, run, case, result, final_attempt=final_attempt)
 
         session.add(result)
         try:

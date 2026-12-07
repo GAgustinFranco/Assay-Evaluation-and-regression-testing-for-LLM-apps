@@ -13,30 +13,39 @@ from arq.connections import RedisSettings
 from app.core.config import ProviderName, Settings, get_settings
 from app.core.logging import configure_logging
 from app.db.session import create_engine, create_sessionmaker
+from app.observability.langfuse import LangfuseExporter
 from app.providers.base import Provider, ProviderError
 from app.providers.factory import build_provider
+from app.providers.traced import TracedProvider
 from app.services.runs import execute_case
 
 
 class ProviderCache:
-    """One provider (and HTTP client) per (name, model), reused across jobs."""
+    """One provider (and HTTP client) per (name, model), reused across jobs.
 
-    def __init__(self, settings: Settings) -> None:
+    With a Langfuse exporter every provider is wrapped so its calls are also exported.
+    """
+
+    def __init__(self, settings: Settings, exporter: LangfuseExporter | None = None) -> None:
         self._settings = settings
+        self._exporter = exporter
         self._providers: dict[tuple[str, str], Provider] = {}
 
     def get(self, name: str, model: str) -> Provider:
         key = (name, model)
         if key not in self._providers:
-            self._providers[key] = build_provider(
-                cast(ProviderName, name), self._settings, model=model
-            )
+            provider = build_provider(cast(ProviderName, name), self._settings, model=model)
+            if self._exporter is not None:
+                provider = TracedProvider(provider, self._exporter)
+            self._providers[key] = provider
         return self._providers[key]
 
     async def aclose(self) -> None:
         for provider in self._providers.values():
             await provider.aclose()
         self._providers.clear()
+        if self._exporter is not None:
+            await self._exporter.aclose()
 
 
 async def startup(ctx: dict[str, Any]) -> None:
@@ -46,7 +55,7 @@ async def startup(ctx: dict[str, Any]) -> None:
     ctx["settings"] = settings
     ctx["engine"] = engine
     ctx["sessionmaker"] = create_sessionmaker(engine)
-    ctx["providers"] = ProviderCache(settings)
+    ctx["providers"] = ProviderCache(settings, LangfuseExporter.from_settings(settings))
 
 
 async def shutdown(ctx: dict[str, Any]) -> None:
