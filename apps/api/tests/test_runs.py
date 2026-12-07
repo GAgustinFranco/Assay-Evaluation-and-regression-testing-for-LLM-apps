@@ -616,3 +616,66 @@ async def test_preference_validation_and_roles(
     assert (await api.get(url, headers=viewer["headers"])).status_code == 200
     stranger = await register(api, "eve@evil.com", org="Evil")
     assert (await api.get(url, headers=stranger["headers"])).status_code in (403, 404)
+
+
+async def test_human_labels_are_stored_per_result_and_labeller(
+    api: AsyncClient, db_app: FastAPI, queue: RecordingQueue, owner: dict[str, Any]
+) -> None:
+    pid, headers = owner["project_id"], owner["headers"]
+    run_id = await _completed_run(api, db_app, queue, owner)
+    results = (await api.get(f"/projects/{pid}/runs/{run_id}/results", headers=headers)).json()
+    first, second = results[0], results[1]
+    base = f"/projects/{pid}/runs/{run_id}"
+    assert (await api.get(f"{base}/labels", headers=headers)).json() == []
+
+    saved = await api.put(
+        f"{base}/results/{first['id']}/label", json={"label": "partial"}, headers=headers
+    )
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["case_id"] == first["case_id"]
+    assert first["expected_answer"]  # reviewers grade against the reference answer
+    await api.put(
+        f"{base}/results/{second['id']}/label", json={"label": "correct"}, headers=headers
+    )
+    await api.put(
+        f"{base}/results/{first['id']}/label", json={"label": "incorrect"}, headers=headers
+    )
+
+    # A second annotator keeps their own label for the same result.
+    member = await _join(api, owner, "member@acme.com", "member")
+    await api.put(
+        f"{base}/results/{first['id']}/label", json={"label": "correct"}, headers=member["headers"]
+    )
+    everyone = (await api.get(f"{base}/labels", headers=headers)).json()
+    assert len(everyone) == 3
+    mine = (await api.get(f"{base}/labels?mine=true", headers=headers)).json()
+    assert {lab["result_id"]: lab["label"] for lab in mine} == {
+        first["id"]: "incorrect",  # overwritten, not duplicated
+        second["id"]: "correct",
+    }
+
+
+async def test_human_label_validation_and_roles(
+    api: AsyncClient, db_app: FastAPI, queue: RecordingQueue, owner: dict[str, Any]
+) -> None:
+    pid, headers = owner["project_id"], owner["headers"]
+    run_id = await _completed_run(api, db_app, queue, owner)
+    other_run = await _completed_run(api, db_app, queue, owner)
+    result_id = (await api.get(f"/projects/{pid}/runs/{run_id}/results", headers=headers)).json()[
+        0
+    ]["id"]
+    url = f"/projects/{pid}/runs/{run_id}/results/{result_id}/label"
+
+    assert (await api.put(url, json={"label": "great"}, headers=headers)).status_code == 422
+    wrong_run = f"/projects/{pid}/runs/{other_run}/results/{result_id}/label"
+    assert (await api.put(wrong_run, json={"label": "correct"}, headers=headers)).status_code == 404
+    unknown = f"/projects/{pid}/runs/{run_id}/results/{uuid.uuid4()}/label"
+    assert (await api.put(unknown, json={"label": "correct"}, headers=headers)).status_code == 404
+
+    viewer = await _join(api, owner, "viewer@acme.com", "viewer")
+    as_viewer = await api.put(url, json={"label": "correct"}, headers=viewer["headers"])
+    assert as_viewer.status_code == 403
+    labels = f"/projects/{pid}/runs/{run_id}/labels"
+    assert (await api.get(labels, headers=viewer["headers"])).status_code == 200
+    stranger = await register(api, "eve@evil.com", org="Evil")
+    assert (await api.get(labels, headers=stranger["headers"])).status_code in (403, 404)

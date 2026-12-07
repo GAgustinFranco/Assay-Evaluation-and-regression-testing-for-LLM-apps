@@ -588,7 +588,7 @@ export interface paths {
         };
         /**
          * List Results
-         * @description Results with their case key and category (for filtering in the UI).
+         * @description Results with their case key, category and expected answer (for filtering and review).
          */
         get: operations["list_results_projects__project_id__runs__run_id__results_get"];
         put?: never;
@@ -672,6 +672,46 @@ export interface paths {
          * @description Record (or overwrite) which run answered a case better. Idempotent: PUT the same again.
          */
         put: operations["record_preference_projects__project_id__runs__run_id__compare__baseline_id__preferences__case_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/runs/{run_id}/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Labels
+         * @description Human labels recorded in the blind review queue for this run's results.
+         */
+        get: operations["list_labels_projects__project_id__runs__run_id__labels_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/runs/{run_id}/results/{result_id}/label": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record Label
+         * @description Record (or overwrite) the current user's label for one result. Idempotent upsert.
+         */
+        put: operations["record_label_projects__project_id__runs__run_id__results__result_id__label_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -965,6 +1005,11 @@ export interface components {
             version: string;
         };
         /**
+         * HumanLabelValue
+         * @enum {string}
+         */
+        HumanLabelValue: "correct" | "partial" | "incorrect";
+        /**
          * JsonCheck
          * @description Output parses as JSON and, if `json_schema` is set, validates against it.
          */
@@ -992,6 +1037,40 @@ export interface components {
              * @default false
              */
             strip_code_fence: boolean;
+        };
+        /** LabelIn */
+        LabelIn: {
+            /** @description Human grade of the output. */
+            label: components["schemas"]["HumanLabelValue"];
+        };
+        /** LabelOut */
+        LabelOut: {
+            /**
+             * Result Id
+             * Format: uuid
+             */
+            result_id: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /**
+             * Case Id
+             * Format: uuid
+             */
+            case_id: string;
+            label: components["schemas"]["HumanLabelValue"];
+            /**
+             * Labeller Id
+             * Format: uuid
+             */
+            labeller_id: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /**
          * LengthCheck
@@ -1341,6 +1420,11 @@ export interface components {
              * @default
              */
             category: string;
+            /**
+             * Expected Answer
+             * @default
+             */
+            expected_answer: string;
             /** Repetition */
             repetition: number;
             status: components["schemas"]["ResultStatus"];
@@ -3421,6 +3505,85 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_labels_projects__project_id__runs__run_id__labels_get: {
+        parameters: {
+            query?: {
+                /** @description Only the current user's labels. */
+                mine?: boolean;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_label_projects__project_id__runs__run_id__results__result_id__label_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                result_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelOut"];
+                };
+            };
+            /** @description Result not found in this run */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

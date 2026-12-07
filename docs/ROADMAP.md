@@ -97,7 +97,7 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
   - Done when: two outputs are shown blind as A/B in randomized order (revealed on demand); filters by
     category and failed cases work; per-case preference can be recorded.
 
-- [ ] **T15 [core] Blind human review** — Hides the judge score, scale correct/partial/incorrect, keyboard
+- [x] **T15 [core] Blind human review** — Hides the judge score, scale correct/partial/incorrect, keyboard
   shortcuts (1,2,3,Enter), stratified sample with borderline cases first.
   - Done when: the review queue hides judge scores; 1/2/3 + Enter labels and advances; the sample is
     stratified by category with borderline (partial / low-confidence) cases first; labels are stored.
