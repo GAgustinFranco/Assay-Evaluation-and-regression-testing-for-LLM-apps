@@ -69,6 +69,24 @@ class Settings(BaseSettings):
     groq_model: str = "llama-3.1-8b-instant"
     groq_rpm: float = Field(default=30, ge=0)
 
+    # Optional Langfuse export (T10). Enabled only when both keys are set; empty values = off.
+    langfuse_public_key: SecretStr | None = None
+    langfuse_secret_key: SecretStr | None = None
+    langfuse_host: str = "https://cloud.langfuse.com"
+    langfuse_timeout_s: float = Field(default=5.0, gt=0)
+
+    @property
+    def langfuse_enabled(self) -> bool:
+        keys = (self.langfuse_public_key, self.langfuse_secret_key)
+        return all(key is not None and key.get_secret_value() for key in keys)
+
+    @model_validator(mode="after")
+    def _require_both_langfuse_keys(self) -> Self:
+        keys = (self.langfuse_public_key, self.langfuse_secret_key)
+        if not self.langfuse_enabled and any(k is not None and k.get_secret_value() for k in keys):
+            raise ValueError("set both LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY, or neither")
+        return self
+
     @model_validator(mode="after")
     def _require_real_secret_in_production(self) -> Self:
         if self.environment == "production" and (

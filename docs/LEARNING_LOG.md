@@ -81,3 +81,10 @@ interview question with a short answer.
 - "Not significant" when the 95% CI of the difference contains 0; fixed seed → reproducible intervals.
 - Trade-off: bootstrap (no normality assumption, works for 0/1 and bounded scores) vs. t-interval (cheaper).
 - Q: Why pair the comparison? A: per-case differences cancel case difficulty, so smaller real changes show up.
+
+## T10 — Langfuse integration
+- Concepts: optional export via env (both keys or neither); decorator `TracedProvider` wraps providers only
+  when enabled; a `ContextVar` groups a case's generation + judge calls into one trace (id = uuid5 of job key).
+- Plain httpx to Langfuse's ingestion API (generations with usage/cost, spans for future RAG steps); errors swallowed.
+- Trade-off: no SDK (zero new deps, full control, testable with MockTransport) vs. SDK batching/background flush.
+- Q: Why must export failures never fail a run? A: observability is a copy; Postgres is the source of truth.

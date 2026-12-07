@@ -4,6 +4,7 @@ import uuid
 from collections.abc import Sequence
 from typing import Any
 
+import httpx
 import pytest
 from arq import Retry
 from fastapi import FastAPI
@@ -12,11 +13,12 @@ from sqlalchemy import select
 
 from app.core.config import Settings
 from app.models import RunResult
+from app.observability.langfuse import LangfuseExporter
 from app.providers.base import Embeddings, Generation, Provider, ProviderError
 from app.providers.fake import FakeProvider
 from app.services import stats
 from app.services.runs import JobOutcome, execute_case, idempotency_key
-from app.worker import WorkerSettings, run_case
+from app.worker import ProviderCache, WorkerSettings, run_case
 from tests.conftest import register
 from tests.test_tenancy_api import _join, _project
 
@@ -239,6 +241,37 @@ async def test_worker_job_turns_transient_errors_into_arq_retry(
     ctx["job_try"] = 2  # last try: stored as a failed result instead of retrying forever
     assert await run_case(ctx, str(run_id), str(case_id), repetition) == "stored"
     assert limited.calls == 2
+
+
+async def test_worker_without_langfuse_makes_no_http_calls_and_stores_results(
+    api: AsyncClient,
+    db_app: FastAPI,
+    queue: RecordingQueue,
+    owner: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Langfuse disabled (the default): the run completes in Postgres and nothing is sent."""
+
+    async def no_network(*_args: Any, **_kwargs: Any) -> Any:
+        raise AssertionError("unexpected HTTP call")
+
+    await _start(api, owner)  # before patching: the API test client is httpx too
+    monkeypatch.setattr(httpx.AsyncClient, "send", no_network)
+    settings = Settings(_env_file=None, langfuse_public_key=None, langfuse_secret_key=None)
+    providers = ProviderCache(settings, LangfuseExporter.from_settings(settings))
+    ctx: dict[str, Any] = {
+        "settings": settings,
+        "sessionmaker": db_app.state.sessionmaker,
+        "providers": providers,
+        "job_try": 1,
+    }
+    for run_id, case_id, repetition in queue.jobs:
+        assert await run_case(ctx, str(run_id), str(case_id), repetition) == "stored"
+    await providers.aclose()
+
+    async with db_app.state.sessionmaker() as session:
+        stored = (await session.scalars(select(RunResult))).all()
+    assert len(stored) == 3 and all(r.status == "completed" for r in stored)
 
 
 async def test_invalid_configs_and_queue_outage(
