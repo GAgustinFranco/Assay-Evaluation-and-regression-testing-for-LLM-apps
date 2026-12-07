@@ -95,3 +95,10 @@ interview question with a short answer.
 - Typed client: `npm run gen:api` turns the FastAPI OpenAPI schema into TS types; `openapi-fetch` checks paths/bodies.
 - Trade-off: server-side BFF (no tokens in the browser, no CORS) vs. SPA with tokens in localStorage (simpler, XSS-exposed).
 - Q: Why httpOnly cookies over localStorage? A: an XSS script can read localStorage but never an httpOnly cookie.
+
+## T12 — Web datasets and prompts
+- Concepts: server actions bound with `action.bind(null, projectId, id)`; one `ActionForm` (useActionState) shows
+  pending, errors, CSV row errors and success; `refresh()` re-renders after a mutation, `redirect()` after a create.
+- Current project = cookie validated against the user's projects; GET forms (`?from=1&to=2`) drive the diff view.
+- Trade-off: diff computed by the API (one source of truth, tested in Python) vs. in the browser (no round trip).
+- Q: Why is CSV import all-or-nothing? A: a half-imported version would be a silent, unreproducible dataset change.
