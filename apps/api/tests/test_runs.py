@@ -565,3 +565,54 @@ async def test_real_bootstrap_end_to_end(
     # Per-case differences [0.4, 0, 0.1]: resamples can be all zeros, so the CI touches 0.
     assert judge["ci_low"] == pytest.approx(0.0) and judge["ci_high"] == pytest.approx(0.4)
     assert judge["significant"] is False
+
+
+async def test_preferences_are_recorded_per_case_and_overwritten(
+    api: AsyncClient, db_app: FastAPI, queue: RecordingQueue, owner: dict[str, Any]
+) -> None:
+    pid, headers = owner["project_id"], owner["headers"]
+    baseline = await _completed_run(api, db_app, queue, owner)
+    candidate = await _completed_run(api, db_app, queue, owner)
+    results = (await api.get(f"/projects/{pid}/runs/{candidate}/results", headers=headers)).json()
+    first, second = results[0]["case_id"], results[1]["case_id"]
+    url = f"/projects/{pid}/runs/{candidate}/compare/{baseline}/preferences"
+    assert (await api.get(url, headers=headers)).json() == []
+
+    saved = await api.put(f"{url}/{first}", json={"choice": "candidate"}, headers=headers)
+    assert saved.status_code == 200, saved.text
+    assert (saved.json()["case_id"], saved.json()["choice"]) == (first, "candidate")
+    await api.put(f"{url}/{second}", json={"choice": "tie"}, headers=headers)
+    again = await api.put(f"{url}/{first}", json={"choice": "baseline"}, headers=headers)
+    assert again.json()["choice"] == "baseline"
+
+    listed = {p["case_id"]: p["choice"] for p in (await api.get(url, headers=headers)).json()}
+    assert listed == {first: "baseline", second: "tie"}  # overwritten, not duplicated
+    # Preferences belong to an ordered pair: the reversed comparison starts empty.
+    reversed_url = f"/projects/{pid}/runs/{baseline}/compare/{candidate}/preferences"
+    assert (await api.get(reversed_url, headers=headers)).json() == []
+
+
+async def test_preference_validation_and_roles(
+    api: AsyncClient, db_app: FastAPI, queue: RecordingQueue, owner: dict[str, Any]
+) -> None:
+    pid, headers = owner["project_id"], owner["headers"]
+    baseline = await _completed_run(api, db_app, queue, owner)
+    candidate = await _completed_run(api, db_app, queue, owner)
+    case_id = (await api.get(f"/projects/{pid}/runs/{candidate}/results", headers=headers)).json()[
+        0
+    ]["case_id"]
+    url = f"/projects/{pid}/runs/{candidate}/compare/{baseline}/preferences"
+
+    bad_choice = await api.put(f"{url}/{case_id}", json={"choice": "A"}, headers=headers)
+    assert bad_choice.status_code == 422
+    unknown_case = await api.put(f"{url}/{uuid.uuid4()}", json={"choice": "tie"}, headers=headers)
+    assert unknown_case.status_code == 422
+    itself = f"/projects/{pid}/runs/{candidate}/compare/{candidate}/preferences/{case_id}"
+    assert (await api.put(itself, json={"choice": "tie"}, headers=headers)).status_code == 422
+
+    viewer = await _join(api, owner, "viewer@acme.com", "viewer")
+    as_viewer = await api.put(f"{url}/{case_id}", json={"choice": "tie"}, headers=viewer["headers"])
+    assert as_viewer.status_code == 403
+    assert (await api.get(url, headers=viewer["headers"])).status_code == 200
+    stranger = await register(api, "eve@evil.com", org="Evil")
+    assert (await api.get(url, headers=stranger["headers"])).status_code in (403, 404)

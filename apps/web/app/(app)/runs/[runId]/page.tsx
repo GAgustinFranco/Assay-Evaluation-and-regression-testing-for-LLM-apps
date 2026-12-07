@@ -55,6 +55,9 @@ export default async function RunPage({ params, searchParams }: PageProps<"/runs
         {run.provider}/{run.model} · temperature {run.temperature} · ×{run.repetitions} repetitions ·{" "}
         {run.checks.length} checks · judge {run.judge_model ?? "off"}
       </p>
+      <p className="small">
+        <Link href={`/compare?candidate=${run.id}`}>Compare with another run →</Link>
+      </p>
       {active && (
         <ActionForm action={cancelRun.bind(null, current.id, run.id)} submitLabel="Cancel run">
           {null}

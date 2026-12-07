@@ -639,6 +639,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/runs/{run_id}/compare/{baseline_id}/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Preferences
+         * @description Per-case preferences recorded in the blind comparator for this run pair.
+         */
+        get: operations["list_preferences_projects__project_id__runs__run_id__compare__baseline_id__preferences_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/runs/{run_id}/compare/{baseline_id}/preferences/{case_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record Preference
+         * @description Record (or overwrite) which run answered a case better. Idempotent: PUT the same again.
+         */
+        put: operations["record_preference_projects__project_id__runs__run_id__compare__baseline_id__preferences__case_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ci/whoami": {
         parameters: {
             query?: never;
@@ -1123,6 +1163,40 @@ export interface components {
             /** Name */
             name: string;
             role: components["schemas"]["Role"];
+        };
+        /**
+         * PreferenceChoice
+         * @enum {string}
+         */
+        PreferenceChoice: "baseline" | "candidate" | "tie";
+        /** PreferenceIn */
+        PreferenceIn: {
+            /** @description Which run answered the case better, or a tie. */
+            choice: components["schemas"]["PreferenceChoice"];
+        };
+        /** PreferenceOut */
+        PreferenceOut: {
+            /**
+             * Case Id
+             * Format: uuid
+             */
+            case_id: string;
+            /**
+             * Candidate Run Id
+             * Format: uuid
+             */
+            candidate_run_id: string;
+            /**
+             * Baseline Run Id
+             * Format: uuid
+             */
+            baseline_run_id: string;
+            choice: components["schemas"]["PreferenceChoice"];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** ProjectCreate */
         ProjectCreate: {
@@ -3273,6 +3347,75 @@ export interface operations {
                 };
             };
             /** @description Runs evaluated different dataset versions */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_preferences_projects__project_id__runs__run_id__compare__baseline_id__preferences_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                baseline_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferenceOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_preference_projects__project_id__runs__run_id__compare__baseline_id__preferences__case_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                baseline_id: string;
+                case_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreferenceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferenceOut"];
+                };
+            };
+            /** @description Runs not comparable or case not in their dataset version */
             422: {
                 headers: {
                     [name: string]: unknown;
