@@ -124,3 +124,11 @@ interview question with a short answer.
   reaches the browser. Labels stored per (result, labeller) via idempotent PUT; 1/2/3 + Enter via a keydown listener.
 - Trade-off: borderline-first finds disagreements fast but biases the sample (calibration must weight or note it).
 - Q: Why hide the judge score? A: anchoring — seeing it pulls human labels toward it and inflates agreement.
+
+## T16 — Calibration
+- Concepts: percent agreement vs Cohen's kappa ((p_o − p_e) / (1 − p_e), chance-corrected; undefined when p_e = 1),
+  3×3 confusion matrix (judge scores mapped to classes with the 1/3–2/3 bands), Landis & Koch reading of kappa.
+- Test-retest: a blind second label by the same person (`is_retest`, migration 0011) on a seeded re-label subsample;
+  human self-agreement is the ceiling for judge-vs-human. History = one row per immutable rubric version.
+- Trade-off: thresholding scores into 3 classes loses information vs a continuous metric, but matches human labels.
+- Q: Why kappa, not just %? A: with skewed classes, two raters who always say "correct" agree a lot by chance alone.

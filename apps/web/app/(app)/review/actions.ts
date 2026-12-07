@@ -14,6 +14,7 @@ export async function recordLabel(
   projectId: string,
   runId: string,
   resultId: string,
+  retest: boolean,
   queueHref: string | null,
   _previous: FormState,
   formData: FormData,
@@ -25,7 +26,7 @@ export async function recordLabel(
     params: {
       path: { project_id: projectId, run_id: runId, result_id: resultId },
     },
-    body: { label },
+    body: { label, retest },
   });
   if (!data) return failure(apiErrorMessage(response.status, error));
   if (queueHref) redirect(queueHref);

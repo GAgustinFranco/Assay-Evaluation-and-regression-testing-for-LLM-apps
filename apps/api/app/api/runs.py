@@ -481,6 +481,10 @@ async def record_preference(
 
 class LabelIn(BaseModel):
     label: HumanLabelValue = Field(description="Human grade of the output.")
+    retest: bool = Field(
+        default=False,
+        description="A second blind label of an already labelled result (test-retest).",
+    )
 
 
 class LabelOut(BaseModel):
@@ -491,6 +495,7 @@ class LabelOut(BaseModel):
     case_id: uuid.UUID
     label: HumanLabelValue
     labeller_id: uuid.UUID
+    is_retest: bool
     updated_at: datetime
 
 
@@ -513,7 +518,10 @@ async def list_labels(
 @router.put(
     "/{run_id}/results/{result_id}/label",
     response_model=LabelOut,
-    responses={404: {"description": "Result not found in this run"}},
+    responses={
+        404: {"description": "Result not found in this run"},
+        409: {"description": "Retest of a result you have not labelled yet"},
+    },
 )
 async def record_label(
     run_id: uuid.UUID,
@@ -523,16 +531,22 @@ async def record_label(
     user: CurrentUser,
     session: SessionDep,
 ) -> HumanLabel:
-    """Record (or overwrite) the current user's label for one result. Idempotent upsert."""
+    """Record (or overwrite) the current user's label for one result. Idempotent upsert.
+
+    With `retest`, the label is stored apart from the first one, so both can be compared.
+    """
     run = await _run(session, access, run_id)
     result = await session.get(RunResult, result_id)
     if result is None or result.run_id != run.id:
         raise not_found("result")
-    label = await session.scalar(
-        select(HumanLabel).where(
-            HumanLabel.result_id == result.id, HumanLabel.labeller_id == user.id
-        )
+    mine = select(HumanLabel).where(
+        HumanLabel.result_id == result.id, HumanLabel.labeller_id == user.id
     )
+    label = await session.scalar(mine.where(HumanLabel.is_retest == body.retest))
+    if body.retest and label is None:
+        first = await session.scalar(mine.where(HumanLabel.is_retest.is_(False)))
+        if first is None:
+            raise HTTPException(status.HTTP_409_CONFLICT, detail="Label this result first")
     if label is None:
         label = HumanLabel(
             project_id=access.project.id,
@@ -540,6 +554,7 @@ async def record_label(
             result_id=result.id,
             case_id=result.case_id,
             labeller_id=user.id,
+            is_retest=body.retest,
         )
         session.add(label)
     label.label = body.label

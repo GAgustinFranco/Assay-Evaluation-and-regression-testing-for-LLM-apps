@@ -173,9 +173,11 @@ export interface ReviewQuery {
   run: string | null;
   size: number;
   result: string | null;
+  /** Test-retest mode: re-label a sample of results you already labelled. */
+  retest: boolean;
 }
 
-/** Reads `?run=&size=&result=`; a bad size falls back to the default, a huge one is capped. */
+/** Reads `?run=&size=&result=&retest=1`; a bad size falls back to the default, a huge one is capped. */
 export function parseReviewQuery(query: Record<string, QueryValue>): ReviewQuery {
   const rawSize = first(query.size);
   const size =
@@ -184,5 +186,6 @@ export function parseReviewQuery(query: Record<string, QueryValue>): ReviewQuery
     run: first(query.run) || null,
     size,
     result: first(query.result) || null,
+    retest: first(query.retest) === "1",
   };
 }
