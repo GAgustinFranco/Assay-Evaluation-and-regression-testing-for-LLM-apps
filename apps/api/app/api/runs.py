@@ -22,7 +22,17 @@ from app.api.deps import (
     not_found,
     require_project_role,
 )
-from app.models import Dataset, Prompt, ResultStatus, Role, Rubric, Run, RunResult, RunStatus
+from app.models import (
+    Dataset,
+    DatasetCase,
+    Prompt,
+    ResultStatus,
+    Role,
+    Rubric,
+    Run,
+    RunResult,
+    RunStatus,
+)
 from app.providers.factory import default_judge_model, default_model
 from app.services import datasets as dataset_service
 from app.services import prompts as prompt_service
@@ -106,6 +116,8 @@ class ResultOut(BaseModel):
 
     id: uuid.UUID
     case_id: uuid.UUID
+    case_key: str = ""
+    category: str = ""
     repetition: int
     status: ResultStatus
     input: str
@@ -267,14 +279,19 @@ async def cancel_run(run_id: uuid.UUID, access: ProjectMember, session: SessionD
 @router.get("/{run_id}/results", response_model=list[ResultOut])
 async def list_results(
     run_id: uuid.UUID, access: ProjectViewer, session: SessionDep
-) -> list[RunResult]:
+) -> list[ResultOut]:
+    """Results with their case key and category (for filtering in the UI)."""
     run = await _run(session, access, run_id)
-    results = await session.scalars(
-        select(RunResult)
+    rows = await session.execute(
+        select(RunResult, DatasetCase.key, DatasetCase.category)
+        .join(DatasetCase, DatasetCase.id == RunResult.case_id)
         .where(RunResult.run_id == run.id)
         .order_by(RunResult.created_at, RunResult.idempotency_key)
     )
-    return list(results)
+    return [
+        ResultOut.model_validate(result).model_copy(update={"case_key": key, "category": category})
+        for result, key, category in rows
+    ]
 
 
 # Fixed seed: the same stored results always produce the same intervals.

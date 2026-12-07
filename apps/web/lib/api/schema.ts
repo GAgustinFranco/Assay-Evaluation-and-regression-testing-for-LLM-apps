@@ -586,7 +586,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Results */
+        /**
+         * List Results
+         * @description Results with their case key and category (for filtering in the UI).
+         */
         get: operations["list_results_projects__project_id__runs__run_id__results_get"];
         put?: never;
         post?: never;
@@ -1254,6 +1257,16 @@ export interface components {
              * Format: uuid
              */
             case_id: string;
+            /**
+             * Case Key
+             * @default
+             */
+            case_key: string;
+            /**
+             * Category
+             * @default
+             */
+            category: string;
             /** Repetition */
             repetition: number;
             status: components["schemas"]["ResultStatus"];

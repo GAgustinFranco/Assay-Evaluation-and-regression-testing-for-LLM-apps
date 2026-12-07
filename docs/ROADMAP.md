@@ -87,7 +87,7 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
   - Done when: users can create/edit datasets and prompts, import a CSV with visible row errors, browse
     versions and see a diff between two prompt versions.
 
-- [ ] **T13 [core] Web runs and dashboard** — Create run, live progress, results table, quality/latency/cost
+- [x] **T13 [core] Web runs and dashboard** — Create run, live progress, results table, quality/latency/cost
   charts with confidence intervals.
   - Done when: a run can be launched from the UI; progress updates live (polling or SSE); results table
     filters by category/status; Recharts charts show means with CI error bars.

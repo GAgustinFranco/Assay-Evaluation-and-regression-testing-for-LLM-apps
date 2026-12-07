@@ -319,3 +319,82 @@ pre {
     grid-template-columns: 1fr;
   }
 }
+
+/* Runs: status badges, progress, charts */
+.badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  vertical-align: middle;
+}
+
+.badge-completed {
+  color: var(--success);
+}
+
+.badge-failed,
+.badge-cancelled {
+  color: var(--error);
+}
+
+.badge-running,
+.badge-queued {
+  color: var(--accent);
+}
+
+.text-error {
+  color: var(--error);
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.progress progress {
+  width: 140px;
+  accent-color: var(--accent);
+}
+
+.chart-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.chart {
+  margin: 0;
+  min-width: 0;
+}
+
+.chart figcaption {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.chart-tooltip {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 0.85rem;
+}
+
+.output-cell {
+  max-width: 360px;
+}
+
+.output-cell summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.table .mono {
+  white-space: nowrap;
+}
