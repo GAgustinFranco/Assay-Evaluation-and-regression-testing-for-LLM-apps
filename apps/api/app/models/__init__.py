@@ -3,6 +3,7 @@
 from app.models.api_key import ApiKey
 from app.models.dataset import Dataset, DatasetCase, DatasetVersion, Split
 from app.models.organization import Membership, Organization, Role
+from app.models.preference import CasePreference, PreferenceChoice
 from app.models.project import Project
 from app.models.prompt import Prompt, PromptVersion
 from app.models.rubric import Rubric, RubricVersion
@@ -11,11 +12,13 @@ from app.models.user import User
 
 __all__ = [
     "ApiKey",
+    "CasePreference",
     "Dataset",
     "DatasetCase",
     "DatasetVersion",
     "Membership",
     "Organization",
+    "PreferenceChoice",
     "Project",
     "Prompt",
     "PromptVersion",

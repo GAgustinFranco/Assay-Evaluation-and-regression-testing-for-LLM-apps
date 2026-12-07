@@ -109,3 +109,10 @@ interview question with a short answer.
 - Recharts bars show each metric's mean with `ErrorBar` offsets `[mean-ci_low, ci_high-mean]`; one chart per unit.
 - Trade-off: polling (stateless, works through the BFF, stops when terminal) vs. SSE (instant, needs a stream proxy).
 - Q: Why error bars instead of bare means? A: with few cases two runs can differ by noise; overlap shows uncertainty.
+
+## T14 — Side-by-side comparator
+- Concepts: blind A/B with a seeded shuffle (FNV-1a hash of run pair + case → mulberry32 → Fisher–Yates), so the
+  order is random across cases but stable on reload; the server recomputes it, the browser only sends "A"/"B"/"tie".
+- Preferences stored per (candidate, baseline, case) as baseline/candidate/tie via an idempotent PUT (upsert).
+- Trade-off: reveal is client state (simple, honest-user blindness) vs. server-side reveal (truly hidden until asked).
+- Q: Why store "baseline/candidate" instead of "A/B"? A: A/B is presentation; the data must mean the same after reload.

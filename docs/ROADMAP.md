@@ -92,7 +92,7 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
   - Done when: a run can be launched from the UI; progress updates live (polling or SSE); results table
     filters by category/status; Recharts charts show means with CI error bars.
 
-- [ ] **T14 [core] Side-by-side comparator** — Two runs/prompts/models, randomized order, filters by category
+- [x] **T14 [core] Side-by-side comparator** — Two runs/prompts/models, randomized order, filters by category
   and failed cases.
   - Done when: two outputs are shown blind as A/B in randomized order (revealed on demand); filters by
     category and failed cases work; per-case preference can be recorded.

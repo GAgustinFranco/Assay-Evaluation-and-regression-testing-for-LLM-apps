@@ -23,8 +23,10 @@ from app.api.deps import (
     require_project_role,
 )
 from app.models import (
+    CasePreference,
     Dataset,
     DatasetCase,
+    PreferenceChoice,
     Prompt,
     ResultStatus,
     Role,
@@ -388,3 +390,85 @@ async def compare_runs(
     return RunComparisonOut(
         baseline_run_id=baseline.id, candidate_run_id=candidate.id, metrics=metrics
     )
+
+
+class PreferenceIn(BaseModel):
+    choice: PreferenceChoice = Field(description="Which run answered the case better, or a tie.")
+
+
+class PreferenceOut(BaseModel):
+    model_config = {"from_attributes": True}
+
+    case_id: uuid.UUID
+    candidate_run_id: uuid.UUID
+    baseline_run_id: uuid.UUID
+    choice: PreferenceChoice
+    updated_at: datetime
+
+
+async def _comparable_pair(
+    session: AsyncSession, access: ProjectAccess, run_id: uuid.UUID, baseline_id: uuid.UUID
+) -> tuple[Run, Run]:
+    candidate = await _run(session, access, run_id)
+    baseline = await _run(session, access, baseline_id)
+    if candidate.id == baseline.id:
+        raise _unprocessable("a run cannot be compared with itself")
+    if candidate.dataset_version_id != baseline.dataset_version_id:
+        raise _unprocessable("runs must evaluate the same dataset version to be compared")
+    return candidate, baseline
+
+
+@router.get("/{run_id}/compare/{baseline_id}/preferences", response_model=list[PreferenceOut])
+async def list_preferences(
+    run_id: uuid.UUID, baseline_id: uuid.UUID, access: ProjectViewer, session: SessionDep
+) -> list[CasePreference]:
+    """Per-case preferences recorded in the blind comparator for this run pair."""
+    candidate, baseline = await _comparable_pair(session, access, run_id, baseline_id)
+    rows = await session.scalars(
+        select(CasePreference).where(
+            CasePreference.candidate_run_id == candidate.id,
+            CasePreference.baseline_run_id == baseline.id,
+        )
+    )
+    return list(rows)
+
+
+@router.put(
+    "/{run_id}/compare/{baseline_id}/preferences/{case_id}",
+    response_model=PreferenceOut,
+    responses={422: {"description": "Runs not comparable or case not in their dataset version"}},
+)
+async def record_preference(
+    run_id: uuid.UUID,
+    baseline_id: uuid.UUID,
+    case_id: uuid.UUID,
+    body: PreferenceIn,
+    access: ProjectMember,
+    user: CurrentUser,
+    session: SessionDep,
+) -> CasePreference:
+    """Record (or overwrite) which run answered a case better. Idempotent: PUT the same again."""
+    candidate, baseline = await _comparable_pair(session, access, run_id, baseline_id)
+    case = await session.get(DatasetCase, case_id)
+    if case is None or case.version_id != candidate.dataset_version_id:
+        raise _unprocessable("case does not belong to the compared dataset version")
+    preference = await session.scalar(
+        select(CasePreference).where(
+            CasePreference.candidate_run_id == candidate.id,
+            CasePreference.baseline_run_id == baseline.id,
+            CasePreference.case_id == case.id,
+        )
+    )
+    if preference is None:
+        preference = CasePreference(
+            project_id=access.project.id,
+            candidate_run_id=candidate.id,
+            baseline_run_id=baseline.id,
+            case_id=case.id,
+        )
+        session.add(preference)
+    preference.choice = body.choice
+    preference.created_by_id = user.id
+    await session.commit()
+    await session.refresh(preference)
+    return preference

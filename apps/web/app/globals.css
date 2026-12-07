@@ -398,3 +398,29 @@ pre {
 .table .mono {
   white-space: nowrap;
 }
+
+/* Compare: blind A/B pairs */
+.pair-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.pair-header h3 {
+  margin: 0 0 8px;
+}
+
+.pair-side h4 {
+  margin: 8px 0;
+}
+
+.pick-form {
+  margin: 12px 0 0;
+}
+
+.button-outline {
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+}
