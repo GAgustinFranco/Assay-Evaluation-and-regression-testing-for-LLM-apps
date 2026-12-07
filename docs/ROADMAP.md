@@ -83,7 +83,7 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
   - Done when: login/logout with token refresh works; authenticated layout with navigation; the API client
     is generated from the API's OpenAPI schema by an npm script; web service added to compose.
 
-- [ ] **T12 [core] Web datasets and prompts** — Lists, forms, CSV import, version list and diff view.
+- [x] **T12 [core] Web datasets and prompts** — Lists, forms, CSV import, version list and diff view.
   - Done when: users can create/edit datasets and prompts, import a CSV with visible row errors, browse
     versions and see a diff between two prompt versions.
 

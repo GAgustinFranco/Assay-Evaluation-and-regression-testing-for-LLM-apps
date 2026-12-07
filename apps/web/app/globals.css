@@ -6,6 +6,9 @@
   --border: #e2e2e6;
   --accent: #3b5bdb;
   --error: #c92a2a;
+  --success: #2b8a3e;
+  --added-bg: #e6f4ea;
+  --removed-bg: #fdecea;
   color-scheme: light;
 }
 
@@ -18,6 +21,9 @@
     --border: #2e2e35;
     --accent: #7b93f5;
     --error: #ff8787;
+    --success: #69db7c;
+    --added-bg: #1d3324;
+    --removed-bg: #3b1f22;
     color-scheme: dark;
   }
 }
@@ -163,5 +169,153 @@ button {
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
+  }
+}
+
+/* Project switcher (top bar) */
+.project-switcher {
+  margin-right: auto;
+}
+
+/* Generic forms (ActionForm) */
+.form {
+  display: grid;
+  gap: 12px;
+}
+
+.form label {
+  display: grid;
+  gap: 4px;
+}
+
+.form input,
+.form textarea,
+.form select,
+.inline-form select,
+.project-switcher select {
+  font: inherit;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  max-width: 100%;
+  min-width: 0;
+}
+
+.button {
+  padding: 8px 12px;
+  border: none;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+}
+
+.button:disabled {
+  opacity: 0.6;
+}
+
+.form-success {
+  color: var(--success);
+  margin: 0;
+}
+
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+/* Layout helpers */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+  margin: 16px 0;
+  min-width: 0;
+}
+
+.card h2 {
+  margin-top: 0;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.small {
+  font-size: 0.875rem;
+}
+
+.mono,
+code,
+pre {
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+
+/* Tables */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  margin-bottom: 16px;
+}
+
+.table th,
+.table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.table tr.selected td {
+  background: var(--bg);
+  font-weight: 600;
+}
+
+.row-errors td {
+  color: var(--error);
+}
+
+/* Templates and diffs */
+.code-block {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  margin: 0 0 16px;
+}
+
+.diff span {
+  display: block;
+}
+
+.diff-added {
+  background: var(--added-bg);
+  color: var(--success);
+}
+
+.diff-removed {
+  background: var(--removed-bg);
+  color: var(--error);
+}
+
+.diff-hunk,
+.diff-file {
+  color: var(--muted);
+}
+
+@media (max-width: 900px) {
+  .columns {
+    grid-template-columns: 1fr;
   }
 }
