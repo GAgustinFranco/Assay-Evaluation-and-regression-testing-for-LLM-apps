@@ -74,3 +74,10 @@ interview question with a short answer.
 - Trade-off: judge failures go to `judge_error` on a completed result (generation kept) vs. failing the case.
 - Q: Why must the judge differ from the evaluated model? A: self-preference bias — models rate their own
   style higher; a distinct judge (and justification-before-level) makes scores more trustworthy.
+
+## T09 — Repetitions and statistics
+- Concepts: N repetitions per case (job key run:case:rep); percentile bootstrap CI of the mean; cases are the
+  resampling unit (repetitions averaged first, they are correlated); paired comparison on shared cases.
+- "Not significant" when the 95% CI of the difference contains 0; fixed seed → reproducible intervals.
+- Trade-off: bootstrap (no normality assumption, works for 0/1 and bounded scores) vs. t-interval (cheaper).
+- Q: Why pair the comparison? A: per-case differences cancel case difficulty, so smaller real changes show up.

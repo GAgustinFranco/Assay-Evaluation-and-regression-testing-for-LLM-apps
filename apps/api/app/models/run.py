@@ -73,6 +73,8 @@ class Run(Base):
     temperature: Mapped[float] = mapped_column(Float)
     max_tokens: Mapped[int | None] = mapped_column(Integer)
     total_cases: Mapped[int] = mapped_column(Integer)
+    # Each case runs `repetitions` times; a run expects total_cases * repetitions results.
+    repetitions: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
     # Snapshot of the deterministic checks used (the dataset's defaults can change later).
     checks: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     # LLM-as-judge (optional): the rubric version and a judge model distinct from `model`.
@@ -94,7 +96,7 @@ class RunResult(Base):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"), index=True)
     case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("dataset_cases.id"))
-    # Repetition index (T09 adds N repeats per case); part of the idempotency key.
+    # Repetition index 0..run.repetitions-1; part of the idempotency key.
     repetition: Mapped[int] = mapped_column(Integer, default=0)
     # "<run>:<case>:<repetition>": UNIQUE, so a duplicated job fails to insert a second row.
     idempotency_key: Mapped[str] = mapped_column(String(100), unique=True)

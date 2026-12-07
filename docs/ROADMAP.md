@@ -64,7 +64,7 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
     retry on invalid JSON); score, justification, rubric version and judge model are stored; pairwise
     judging runs both orders and reconciles; tests use the fake provider.
 
-- [ ] **T09 [core] Repetitions and statistics** — N repeats per case, mean/std, bootstrap confidence intervals,
+- [x] **T09 [core] Repetitions and statistics** — N repeats per case, mean/std, bootstrap confidence intervals,
   comparison between runs with a "difference not significant" warning. The owner writes the bootstrap
   function; Claude scaffolds the interface and tests and explains it.
   - Done when: runs support N repetitions; metrics endpoint returns mean, std and 95% bootstrap CI; run

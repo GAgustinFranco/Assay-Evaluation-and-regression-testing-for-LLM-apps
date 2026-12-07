@@ -10,6 +10,7 @@ dependencies = [
     "fastapi>=0.115",
     "httpx>=0.28",
     "jsonschema>=4.23",
+    "numpy>=2.5.5",
     "pydantic-settings>=2.6",
     "pyjwt>=2.10",
     "sqlalchemy[asyncio]>=2.0",

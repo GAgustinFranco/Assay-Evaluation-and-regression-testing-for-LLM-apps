@@ -1,9 +1,11 @@
-"""Project-scoped runs: create (enqueue one job per case), list, inspect, cancel, read results.
+"""Project-scoped runs: create (one job per case and repetition), list, inspect, cancel, read
+results, metrics with bootstrap CIs and paired comparison against a baseline run.
 
 Roles: viewers read, members create and cancel runs.
 """
 
 import uuid
+from dataclasses import asdict
 from datetime import datetime
 from typing import Annotated
 
@@ -27,8 +29,10 @@ from app.services import prompts as prompt_service
 from app.services import rubrics as rubric_service
 from app.services.checks import CheckList, CheckResult, CheckSpec, parse_checks
 from app.services.judge import ScoredCriterion
+from app.services.metrics import run_metric_values
 from app.services.queue import JobQueue
 from app.services.runs import RunConfigError, create_run, result_counts, transition
+from app.services.stats import DEFAULT_CONFIDENCE, compare, summarize
 
 router = APIRouter(prefix="/projects/{project_id}/runs", tags=["runs"])
 
@@ -53,6 +57,7 @@ class RunCreate(BaseModel):
         default=None, max_length=200, description="Default: the configured LLM model."
     )
     temperature: float = Field(default=0.0, ge=0.0, le=2.0)
+    repetitions: int = Field(default=1, ge=1, le=20, description="Times each case is run.")
     max_tokens: int | None = Field(default=None, ge=1, le=32_000)
     checks: CheckList | None = Field(
         default=None, description="Deterministic checks. Default: the dataset's checks."
@@ -83,6 +88,7 @@ class RunOut(BaseModel):
     temperature: float
     max_tokens: int | None
     total_cases: int
+    repetitions: int
     checks: list[CheckSpec]
     rubric_version_id: uuid.UUID | None
     judge_provider: str | None
@@ -199,14 +205,16 @@ async def start_run(
             rubric_version=rubric_version,
             judge_provider=settings.judge_provider,
             judge_model=body.judge_model or default_judge_model(settings),
+            repetitions=body.repetitions,
         )
     except RunConfigError as exc:
         raise _unprocessable(str(exc)) from exc
     await session.commit()  # commit before enqueueing: a fast worker must find the run
 
     try:
-        for case in cases:
-            await queue.enqueue_case(run.id, case.id, 0)
+        for repetition in range(body.repetitions):
+            for case in cases:
+                await queue.enqueue_case(run.id, case.id, repetition)
     except Exception as exc:
         # Already-enqueued jobs will see the failed status and skip.
         await transition(
@@ -267,3 +275,99 @@ async def list_results(
         .order_by(RunResult.created_at, RunResult.idempotency_key)
     )
     return list(results)
+
+
+# Fixed seed: the same stored results always produce the same intervals.
+STATS_SEED = 0
+
+
+class MetricOut(BaseModel):
+    name: str
+    n_cases: int
+    n_values: int
+    mean: float
+    std: float = Field(description="Sample std of the per-case means (spread across cases).")
+    within_case_std: float = Field(description="Mean std across repetitions of each case.")
+    ci_low: float
+    ci_high: float
+
+
+class RunMetricsOut(BaseModel):
+    run_id: uuid.UUID
+    repetitions: int
+    confidence: float = DEFAULT_CONFIDENCE
+    metrics: list[MetricOut] = Field(description="Only metrics with at least one value.")
+
+
+class MetricComparisonOut(BaseModel):
+    name: str
+    n_cases: int = Field(description="Cases present in both runs (paired comparison).")
+    baseline_mean: float
+    candidate_mean: float
+    difference: float = Field(description="candidate - baseline")
+    ci_low: float
+    ci_high: float
+    significant: bool
+    warning: str | None
+
+
+class RunComparisonOut(BaseModel):
+    baseline_run_id: uuid.UUID
+    candidate_run_id: uuid.UUID
+    confidence: float = DEFAULT_CONFIDENCE
+    metrics: list[MetricComparisonOut]
+
+
+NOT_SIGNIFICANT = "difference not significant: the 95% confidence interval crosses 0"
+
+
+@router.get("/{run_id}/metrics", response_model=RunMetricsOut)
+async def run_metrics(
+    run_id: uuid.UUID, access: ProjectViewer, session: SessionDep
+) -> RunMetricsOut:
+    """Mean, std and 95% bootstrap CI per metric, resampling cases (repetitions averaged first)."""
+    run = await _run(session, access, run_id)
+    metrics = []
+    for name, per_case in (await run_metric_values(session, run.id)).items():
+        summary = summarize(per_case, seed=STATS_SEED)
+        if summary is not None:
+            metrics.append(MetricOut(name=name, **asdict(summary)))
+    return RunMetricsOut(run_id=run.id, repetitions=run.repetitions, metrics=metrics)
+
+
+@router.get(
+    "/{run_id}/compare/{baseline_id}",
+    response_model=RunComparisonOut,
+    responses={422: {"description": "Runs evaluated different dataset versions"}},
+)
+async def compare_runs(
+    run_id: uuid.UUID, baseline_id: uuid.UUID, access: ProjectViewer, session: SessionDep
+) -> RunComparisonOut:
+    """Difference (this run - baseline) per metric with a paired bootstrap CI over shared cases."""
+    candidate = await _run(session, access, run_id)
+    baseline = await _run(session, access, baseline_id)
+    if candidate.dataset_version_id != baseline.dataset_version_id:
+        raise _unprocessable("runs must evaluate the same dataset version to be compared")
+    base_values = await run_metric_values(session, baseline.id)
+    cand_values = await run_metric_values(session, candidate.id)
+    metrics = []
+    for name, per_case in cand_values.items():
+        result = compare(base_values[name], per_case, seed=STATS_SEED)
+        if result is None:
+            continue
+        metrics.append(
+            MetricComparisonOut(
+                name=name,
+                n_cases=result.n_cases,
+                baseline_mean=result.baseline_mean,
+                candidate_mean=result.candidate_mean,
+                difference=result.difference,
+                ci_low=result.ci_low,
+                ci_high=result.ci_high,
+                significant=result.significant,
+                warning=None if result.significant else NOT_SIGNIFICANT,
+            )
+        )
+    return RunComparisonOut(
+        baseline_run_id=baseline.id, candidate_run_id=candidate.id, metrics=metrics
+    )

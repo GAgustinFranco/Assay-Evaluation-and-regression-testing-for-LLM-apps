@@ -8,10 +8,13 @@ import pytest
 from arq import Retry
 from fastapi import FastAPI
 from httpx import AsyncClient
+from sqlalchemy import select
 
 from app.core.config import Settings
+from app.models import RunResult
 from app.providers.base import Embeddings, Generation, Provider, ProviderError
 from app.providers.fake import FakeProvider
+from app.services import stats
 from app.services.runs import JobOutcome, execute_case, idempotency_key
 from app.worker import WorkerSettings, run_case
 from tests.conftest import register
@@ -357,3 +360,173 @@ async def test_invalid_check_configs_are_rejected(
     )
     assert created.status_code == 422
     assert queue.jobs == []
+
+
+async def test_repetitions_enqueue_each_case_n_times_and_complete_after_all(
+    api: AsyncClient, db_app: FastAPI, queue: RecordingQueue, owner: dict[str, Any]
+) -> None:
+    assert (await _start(api, owner, repetitions=0)).status_code == 422
+    assert (await _start(api, owner, repetitions=21)).status_code == 422
+    run = (await _start(api, owner, repetitions=3)).json()
+    assert (run["total_cases"], run["repetitions"]) == (3, 3)
+    assert len(queue.jobs) == 9 and len(set(queue.jobs)) == 9
+    assert sorted(job[2] for job in queue.jobs) == [0, 0, 0, 1, 1, 1, 2, 2, 2]
+
+    url = f"/projects/{owner['project_id']}/runs/{run['id']}"
+    sessionmaker, fake = db_app.state.sessionmaker, FakeProvider()
+    for job in queue.jobs[:-1]:
+        await execute_case(sessionmaker, lambda _n, _m: fake, *job)
+    detail = (await api.get(url, headers=owner["headers"])).json()
+    assert (detail["status"], detail["done_cases"]) == ("running", 8)  # 8 of 3 x 3 results
+    await execute_case(sessionmaker, lambda _n, _m: fake, *queue.jobs[-1])
+    detail = (await api.get(url, headers=owner["headers"])).json()
+    assert (detail["status"], detail["done_cases"]) == ("completed", 9)
+    results = (await api.get(f"{url}/results", headers=owner["headers"])).json()
+    assert sorted(r["repetition"] for r in results) == [0, 0, 0, 1, 1, 1, 2, 2, 2]
+
+
+def _bootstrap_implemented() -> bool:
+    try:
+        stats.bootstrap_ci([1.0], n_resamples=1, seed=0)
+    except NotImplementedError:
+        return False
+    return True
+
+
+requires_bootstrap = pytest.mark.skipif(
+    not _bootstrap_implemented(), reason="bootstrap_ci not implemented yet (owner's T09 part)"
+)
+
+
+@pytest.fixture
+def min_max_bootstrap(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Deterministic stand-in for bootstrap_ci: (min, max) of the values."""
+
+    def fake(values: Sequence[float], **_: Any) -> tuple[float, float]:
+        return float(min(values)), float(max(values))
+
+    monkeypatch.setattr(stats, "bootstrap_ci", fake)
+
+
+async def _set_judge_scores(db_app: FastAPI, run_id: str, scores: dict[str, float]) -> None:
+    """Give every result of a case (by its question) a judge score, as if a judge had run."""
+    async with db_app.state.sessionmaker() as session:
+        for result in await session.scalars(
+            select(RunResult).where(RunResult.run_id == uuid.UUID(run_id))
+        ):
+            result.judge_score = scores[result.input.split("Q: ")[1]]
+        await session.commit()
+
+
+async def _completed_run(
+    api: AsyncClient, db_app: FastAPI, queue: RecordingQueue, owner: dict[str, Any], **body: Any
+) -> str:
+    start = len(queue.jobs)
+    run = (await _start(api, owner, **body)).json()
+    await _run_all_from(db_app, queue, FakeProvider(), start=start)
+    return str(run["id"])
+
+
+@pytest.mark.usefixtures("min_max_bootstrap")
+async def test_metrics_average_repetitions_per_case(
+    api: AsyncClient, db_app: FastAPI, queue: RecordingQueue, owner: dict[str, Any]
+) -> None:
+    checks = [{"type": "regex", "pattern": r"Question 1\?"}]
+    run_id = await _completed_run(api, db_app, queue, owner, repetitions=2, checks=checks)
+    url = f"/projects/{owner['project_id']}/runs/{run_id}/metrics"
+    body = (await api.get(url, headers=owner["headers"])).json()
+    assert (body["repetitions"], body["confidence"]) == (2, 0.95)
+    metrics = {m["name"]: m for m in body["metrics"]}
+    assert set(metrics) == {"checks_pass_rate", "latency_ms"}  # no judge configured
+    passed = metrics["checks_pass_rate"]
+    assert (passed["n_cases"], passed["n_values"]) == (3, 6)
+    assert passed["mean"] == pytest.approx(1 / 3)
+    assert passed["within_case_std"] == 0.0  # the fake provider is deterministic
+    assert (passed["ci_low"], passed["ci_high"]) == (0.0, 1.0)
+    assert metrics["latency_ms"]["mean"] > 0
+
+
+@pytest.mark.usefixtures("min_max_bootstrap")
+async def test_comparison_flags_differences_whose_interval_crosses_zero(
+    api: AsyncClient, db_app: FastAPI, queue: RecordingQueue, owner: dict[str, Any]
+) -> None:
+    pid, headers = owner["project_id"], owner["headers"]
+    baseline = await _completed_run(api, db_app, queue, owner)
+    better = await _completed_run(api, db_app, queue, owner, repetitions=2)
+    mixed = await _completed_run(api, db_app, queue, owner)
+    await _set_judge_scores(
+        db_app, baseline, {"Question 0?": 0.5, "Question 1?": 0.5, "Question 2?": 0.5}
+    )
+    await _set_judge_scores(
+        db_app, better, {"Question 0?": 0.8, "Question 1?": 0.8, "Question 2?": 0.8}
+    )
+    await _set_judge_scores(
+        db_app, mixed, {"Question 0?": 0.7, "Question 1?": 0.4, "Question 2?": 0.5}
+    )
+
+    url = f"/projects/{pid}/runs/{better}/compare/{baseline}"
+    body = (await api.get(url, headers=headers)).json()
+    assert (body["candidate_run_id"], body["baseline_run_id"]) == (better, baseline)
+    judge = {m["name"]: m for m in body["metrics"]}["judge_score"]
+    assert judge["n_cases"] == 3
+    assert judge["difference"] == pytest.approx(0.3)
+    assert (judge["significant"], judge["warning"]) == (True, None)
+
+    body = (
+        await api.get(f"/projects/{pid}/runs/{mixed}/compare/{baseline}", headers=headers)
+    ).json()
+    metrics = {m["name"]: m for m in body["metrics"]}
+    judge = metrics["judge_score"]
+    assert (judge["ci_low"], judge["ci_high"]) == pytest.approx((-0.1, 0.2))
+    assert judge["significant"] is False
+    assert "not significant" in judge["warning"]
+    assert metrics["latency_ms"]["difference"] == 0.0  # same prompts, same fake latency
+    assert metrics["latency_ms"]["significant"] is False
+
+
+async def test_comparison_requires_same_dataset_version_and_project(
+    api: AsyncClient, db_app: FastAPI, queue: RecordingQueue, owner: dict[str, Any]
+) -> None:
+    pid, headers = owner["project_id"], owner["headers"]
+    baseline = (await _start(api, owner)).json()["id"]
+    other = await api.post(
+        f"/projects/{pid}/datasets",
+        json={
+            "name": "other",
+            "cases": [{"question": "Q?", "expected_answer": "A", "category": "x"}],
+        },
+        headers=headers,
+    )
+    candidate = (await _start(api, {**owner, "dataset_id": other.json()["id"]})).json()["id"]
+    url = f"/projects/{pid}/runs/{candidate}/compare/{baseline}"
+    assert (await api.get(url, headers=headers)).status_code == 422
+    missing = f"/projects/{pid}/runs/{candidate}/compare/{uuid.uuid4()}"
+    assert (await api.get(missing, headers=headers)).status_code == 404
+    stranger = await register(api, "stranger@acme.com")
+    assert (await api.get(url, headers=stranger["headers"])).status_code in (403, 404)
+
+
+@requires_bootstrap
+async def test_real_bootstrap_end_to_end(
+    api: AsyncClient, db_app: FastAPI, queue: RecordingQueue, owner: dict[str, Any]
+) -> None:
+    pid, headers = owner["project_id"], owner["headers"]
+    baseline = await _completed_run(api, db_app, queue, owner)
+    better = await _completed_run(api, db_app, queue, owner)
+    await _set_judge_scores(
+        db_app, baseline, {"Question 0?": 0.5, "Question 1?": 0.5, "Question 2?": 0.5}
+    )
+    await _set_judge_scores(
+        db_app, better, {"Question 0?": 0.9, "Question 1?": 0.5, "Question 2?": 0.6}
+    )
+
+    metrics = (await api.get(f"/projects/{pid}/runs/{better}/metrics", headers=headers)).json()
+    judge = {m["name"]: m for m in metrics["metrics"]}["judge_score"]
+    assert judge["ci_low"] <= judge["mean"] <= judge["ci_high"]
+    body = (
+        await api.get(f"/projects/{pid}/runs/{better}/compare/{baseline}", headers=headers)
+    ).json()
+    judge = {m["name"]: m for m in body["metrics"]}["judge_score"]
+    # Per-case differences [0.4, 0, 0.1]: resamples can be all zeros, so the CI touches 0.
+    assert judge["ci_low"] == pytest.approx(0.0) and judge["ci_high"] == pytest.approx(0.4)
+    assert judge["significant"] is False
