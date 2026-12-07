@@ -132,3 +132,10 @@ interview question with a short answer.
   human self-agreement is the ceiling for judge-vs-human. History = one row per immutable rubric version.
 - Trade-off: thresholding scores into 3 classes loses information vs a continuous metric, but matches human labels.
 - Q: Why kappa, not just %? A: with skewed classes, two raters who always say "correct" agree a lot by chance alone.
+
+## T17 — Regression gate
+- Concepts: API-key `/ci/*` endpoints reuse the UI's run creation and paired comparison; runs store `git_ref`
+  (migration 0012) so the baseline is "newest completed `main` run, same dataset version and prompt".
+- Gate = drop > threshold AND 95% CI below 0; exit codes 0/1/2; composite Action posts one sticky PR comment (marker).
+- Trade-off: requiring significance avoids flaky failures from LLM noise but can miss real small drops on tiny datasets.
+- Q: Why not fail on any drop of the mean? A: with N cases, two identical prompts differ by chance; the CI says if it's real.

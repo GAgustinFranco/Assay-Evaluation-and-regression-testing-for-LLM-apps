@@ -109,7 +109,7 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
 
 ## CI gate
 
-- [ ] **T17 [core] Regression gate** — CLI in `packages/cli` plus a reusable GitHub Action that runs a dataset,
+- [x] **T17 [core] Regression gate** — CLI in `packages/cli` plus a reusable GitHub Action that runs a dataset,
   comments on the PR with the diff vs main, and fails if the drop exceeds a configurable threshold.
   Authenticates with API keys.
   - Done when: the CLI triggers a run with an API key, waits, compares against the main baseline and exits

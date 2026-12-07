@@ -763,6 +763,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ci/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Ci Run
+         * @description Start a run in the key's project. No user: `created_by` stays empty, `git_ref` is kept.
+         */
+        post: operations["start_ci_run_ci_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ci/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Ci Run */
+        get: operations["get_ci_run_ci_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ci/runs/{run_id}/baseline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find Baseline
+         * @description Newest completed run of `ref` on the same dataset version and prompt (any prompt version).
+         *
+         *     Same dataset version keeps the comparison paired; any prompt version lets a PR that edits
+         *     the prompt be compared with the version main currently runs.
+         */
+        get: operations["find_baseline_ci_runs__run_id__baseline_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ci/runs/{run_id}/compare/{baseline_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare Ci Runs
+         * @description Same paired bootstrap comparison as the UI endpoint, behind API-key auth.
+         */
+        get: operations["compare_ci_runs_ci_runs__run_id__compare__baseline_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -906,6 +986,72 @@ export interface components {
             passed: boolean;
             /** Details */
             details: string;
+        };
+        /** CiRunCreate */
+        CiRunCreate: {
+            /**
+             * Dataset Id
+             * Format: uuid
+             */
+            dataset_id: string;
+            /**
+             * Dataset Version
+             * @description Default: latest.
+             */
+            dataset_version?: number | null;
+            /**
+             * Prompt Id
+             * Format: uuid
+             */
+            prompt_id: string;
+            /**
+             * Prompt Version
+             * @description Default: latest.
+             */
+            prompt_version?: number | null;
+            /**
+             * Model
+             * @description Default: the configured LLM model.
+             */
+            model?: string | null;
+            /**
+             * Temperature
+             * @default 0
+             */
+            temperature: number;
+            /**
+             * Repetitions
+             * @description Times each case is run.
+             * @default 1
+             */
+            repetitions: number;
+            /** Max Tokens */
+            max_tokens?: number | null;
+            /**
+             * Checks
+             * @description Deterministic checks. Default: the dataset's checks.
+             */
+            checks?: (components["schemas"]["JsonCheck"] | components["schemas"]["ContainsCheck"] | components["schemas"]["NotContainsCheck"] | components["schemas"]["LengthCheck"] | components["schemas"]["RegexCheck"])[] | null;
+            /**
+             * Rubric Id
+             * @description Enables the LLM judge.
+             */
+            rubric_id?: string | null;
+            /**
+             * Rubric Version
+             * @description Default: latest.
+             */
+            rubric_version?: number | null;
+            /**
+             * Judge Model
+             * @description Default: JUDGE_MODEL or the judge's default.
+             */
+            judge_model?: string | null;
+            /**
+             * Git Ref
+             * @description Branch that triggered the run, e.g. 'main'.
+             */
+            git_ref?: string | null;
         };
         /** CiWhoAmI */
         CiWhoAmI: {
@@ -1753,6 +1899,8 @@ export interface components {
             failed_cases: number;
             /** Error */
             error: string | null;
+            /** Git Ref */
+            git_ref?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -3748,6 +3896,155 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    start_ci_run_ci_runs_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CiRunCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Job queue unavailable; the run is marked failed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_ci_run_ci_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    find_baseline_ci_runs__run_id__baseline_get: {
+        parameters: {
+            query?: {
+                ref?: string;
+            };
+            header?: {
+                "x-api-key"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunOut"];
+                };
+            };
+            /** @description No completed run of that ref for this dataset and prompt */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_ci_runs_ci_runs__run_id__compare__baseline_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+            };
+            path: {
+                run_id: string;
+                baseline_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunComparisonOut"];
+                };
+            };
+            /** @description Runs evaluated different dataset versions */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
