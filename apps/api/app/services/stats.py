@@ -41,10 +41,22 @@ def bootstrap_ci(
     Raises:
         ValueError: if `values` is empty, `n_resamples` < 1 or `confidence` is not in (0, 1).
 
-    Hints: `np.random.default_rng(seed)`, `rng.choice(..., size=(rows, cols), replace=True)`,
-    `.mean(axis=1)` and `np.percentile(..., [low_pct, high_pct])`. Convert results with float().
     """
-    raise NotImplementedError("T09: the owner implements the percentile bootstrap here")
+    if len(values) == 0:
+        raise ValueError("bootstrap_ci needs at least one value")
+    if n_resamples < 1:
+        raise ValueError("n_resamples must be at least 1")
+    if not 0.0 < confidence < 1.0:
+        raise ValueError("confidence must be strictly between 0 and 1")
+
+    rng = np.random.default_rng(seed)  # seeded generator: same seed -> same samples
+    data = np.asarray(values, dtype=float)
+    # One row per bootstrap sample, all drawn at once (vectorized: no Python loop).
+    samples = rng.choice(data, size=(n_resamples, len(data)), replace=True)
+    means = samples.mean(axis=1)
+    tail = (1.0 - confidence) / 2.0 * 100.0  # 2.5 for a 95% interval
+    low, high = np.percentile(means, [tail, 100.0 - tail])
+    return float(low), float(high)  # plain floats, JSON-serializable
 
 
 @dataclass(frozen=True)
