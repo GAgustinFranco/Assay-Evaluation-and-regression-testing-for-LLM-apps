@@ -9,6 +9,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/prompts", label: "Prompts" },
   { href: "/runs", label: "Runs" },
   { href: "/compare", label: "Compare" },
+  { href: "/review", label: "Review" },
 ];
 
 /** "/" matches only itself; other items also match their sub-pages (/runs/123). */

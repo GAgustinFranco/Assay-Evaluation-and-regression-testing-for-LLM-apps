@@ -9,7 +9,7 @@ from dataclasses import asdict
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,6 +26,8 @@ from app.models import (
     CasePreference,
     Dataset,
     DatasetCase,
+    HumanLabel,
+    HumanLabelValue,
     PreferenceChoice,
     Prompt,
     ResultStatus,
@@ -120,6 +122,7 @@ class ResultOut(BaseModel):
     case_id: uuid.UUID
     case_key: str = ""
     category: str = ""
+    expected_answer: str = ""
     repetition: int
     status: ResultStatus
     input: str
@@ -282,17 +285,19 @@ async def cancel_run(run_id: uuid.UUID, access: ProjectMember, session: SessionD
 async def list_results(
     run_id: uuid.UUID, access: ProjectViewer, session: SessionDep
 ) -> list[ResultOut]:
-    """Results with their case key and category (for filtering in the UI)."""
+    """Results with their case key, category and expected answer (for filtering and review)."""
     run = await _run(session, access, run_id)
     rows = await session.execute(
-        select(RunResult, DatasetCase.key, DatasetCase.category)
+        select(RunResult, DatasetCase.key, DatasetCase.category, DatasetCase.expected_answer)
         .join(DatasetCase, DatasetCase.id == RunResult.case_id)
         .where(RunResult.run_id == run.id)
         .order_by(RunResult.created_at, RunResult.idempotency_key)
     )
     return [
-        ResultOut.model_validate(result).model_copy(update={"case_key": key, "category": category})
-        for result, key, category in rows
+        ResultOut.model_validate(result).model_copy(
+            update={"case_key": key, "category": category, "expected_answer": expected}
+        )
+        for result, key, category, expected in rows
     ]
 
 
@@ -472,3 +477,72 @@ async def record_preference(
     await session.commit()
     await session.refresh(preference)
     return preference
+
+
+class LabelIn(BaseModel):
+    label: HumanLabelValue = Field(description="Human grade of the output.")
+
+
+class LabelOut(BaseModel):
+    model_config = {"from_attributes": True}
+
+    result_id: uuid.UUID
+    run_id: uuid.UUID
+    case_id: uuid.UUID
+    label: HumanLabelValue
+    labeller_id: uuid.UUID
+    updated_at: datetime
+
+
+@router.get("/{run_id}/labels", response_model=list[LabelOut])
+async def list_labels(
+    run_id: uuid.UUID,
+    access: ProjectViewer,
+    user: CurrentUser,
+    session: SessionDep,
+    mine: Annotated[bool, Query(description="Only the current user's labels.")] = False,
+) -> list[HumanLabel]:
+    """Human labels recorded in the blind review queue for this run's results."""
+    run = await _run(session, access, run_id)
+    query = select(HumanLabel).where(HumanLabel.run_id == run.id)
+    if mine:
+        query = query.where(HumanLabel.labeller_id == user.id)
+    return list(await session.scalars(query.order_by(HumanLabel.created_at)))
+
+
+@router.put(
+    "/{run_id}/results/{result_id}/label",
+    response_model=LabelOut,
+    responses={404: {"description": "Result not found in this run"}},
+)
+async def record_label(
+    run_id: uuid.UUID,
+    result_id: uuid.UUID,
+    body: LabelIn,
+    access: ProjectMember,
+    user: CurrentUser,
+    session: SessionDep,
+) -> HumanLabel:
+    """Record (or overwrite) the current user's label for one result. Idempotent upsert."""
+    run = await _run(session, access, run_id)
+    result = await session.get(RunResult, result_id)
+    if result is None or result.run_id != run.id:
+        raise not_found("result")
+    label = await session.scalar(
+        select(HumanLabel).where(
+            HumanLabel.result_id == result.id, HumanLabel.labeller_id == user.id
+        )
+    )
+    if label is None:
+        label = HumanLabel(
+            project_id=access.project.id,
+            run_id=run.id,
+            result_id=result.id,
+            case_id=result.case_id,
+            labeller_id=user.id,
+        )
+        session.add(label)
+    label.label = body.label
+    await session.commit()
+    await session.refresh(label)
+    return label

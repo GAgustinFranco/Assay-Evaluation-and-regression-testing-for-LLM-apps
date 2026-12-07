@@ -2,6 +2,7 @@
 
 from app.models.api_key import ApiKey
 from app.models.dataset import Dataset, DatasetCase, DatasetVersion, Split
+from app.models.label import HumanLabel, HumanLabelValue
 from app.models.organization import Membership, Organization, Role
 from app.models.preference import CasePreference, PreferenceChoice
 from app.models.project import Project
@@ -16,6 +17,8 @@ __all__ = [
     "Dataset",
     "DatasetCase",
     "DatasetVersion",
+    "HumanLabel",
+    "HumanLabelValue",
     "Membership",
     "Organization",
     "PreferenceChoice",

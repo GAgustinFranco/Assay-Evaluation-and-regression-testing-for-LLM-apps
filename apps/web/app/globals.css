@@ -419,6 +419,29 @@ pre {
   margin: 12px 0 0;
 }
 
+/* Radio inputs styled as buttons: the input stays focusable and readable by screen readers. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+label.button {
+  cursor: pointer;
+}
+
+kbd {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.8em;
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  opacity: 0.8;
+}
+
 .button-outline {
   background: transparent;
   color: var(--accent);

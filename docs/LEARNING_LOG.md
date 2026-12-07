@@ -116,3 +116,11 @@ interview question with a short answer.
 - Preferences stored per (candidate, baseline, case) as baseline/candidate/tie via an idempotent PUT (upsert).
 - Trade-off: reveal is client state (simple, honest-user blindness) vs. server-side reveal (truly hidden until asked).
 - Q: Why store "baseline/candidate" instead of "A/B"? A: A/B is presentation; the data must mean the same after reload.
+
+## T15 — Blind human review
+- Concepts: stratified sampling (proportional quotas by largest remainder, ≥1 per category) with borderline results
+  (judge "partial" 1/3–2/3, repair retry/judge error, checks vs judge disagreement) first; seeded, so the queue is stable.
+- Blindness by architecture: the server component reads judge scores to order the queue, but only a score-free view
+  reaches the browser. Labels stored per (result, labeller) via idempotent PUT; 1/2/3 + Enter via a keydown listener.
+- Trade-off: borderline-first finds disagreements fast but biases the sample (calibration must weight or note it).
+- Q: Why hide the judge score? A: anchoring — seeing it pulls human labels toward it and inflates agreement.
