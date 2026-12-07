@@ -36,7 +36,11 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
   line-height: 1.5;
 }
 
@@ -446,4 +450,21 @@ kbd {
   background: transparent;
   color: var(--accent);
   border: 1px solid var(--accent);
+}
+
+/* Confusion matrix: cell shading = the cell's share of its row (--share, 0..1). */
+.matrix caption {
+  text-align: left;
+  font-weight: 600;
+  padding-bottom: 0.25rem;
+}
+
+.matrix .matrix-cell {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--error) calc(var(--share, 0) * 45%), var(--surface));
+}
+
+.matrix .matrix-diagonal {
+  background: color-mix(in srgb, var(--success) calc(var(--share, 0) * 45%), var(--surface));
 }

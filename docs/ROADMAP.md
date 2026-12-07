@@ -102,7 +102,7 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
   - Done when: the review queue hides judge scores; 1/2/3 + Enter labels and advances; the sample is
     stratified by category with borderline (partial / low-confidence) cases first; labels are stored.
 
-- [ ] **T16 [core] Calibration** — Judge-vs-human agreement (percent and Cohen's kappa), confusion matrix, human
+- [x] **T16 [core] Calibration** — Judge-vs-human agreement (percent and Cohen's kappa), confusion matrix, human
   test-retest on a subsample (single annotator), history per rubric version.
   - Done when: agreement % and Cohen's kappa are computed and tested against known values; a confusion
     matrix is shown; a re-label subsample measures test-retest agreement; history is kept per rubric version.

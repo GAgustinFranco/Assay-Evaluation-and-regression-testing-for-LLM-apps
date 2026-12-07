@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { apiErrorMessage } from "@/lib/api/errors.ts";
 import { getServerApiClient } from "@/lib/auth/server.ts";
+import { buildRetestQueue } from "@/lib/calibration.ts";
 import { getProjectContext } from "@/lib/projects-server.ts";
 import {
   buildReviewQueue,
@@ -26,6 +27,7 @@ function reviewHref(params: ReviewQuery, result?: string): string {
     run: params.run ?? "",
     size: String(params.size),
   });
+  if (params.retest) query.set("retest", "1");
   if (result) query.set("result", result);
   return `/review?${query}`;
 }
@@ -50,11 +52,19 @@ export default async function ReviewPage({ searchParams }: PageProps<"/review">)
 
   const header = (
     <>
-      <h1>Review</h1>
+      <h1>{params.retest ? "Review · retest" : "Review"}</h1>
+      {params.retest && (
+        <p className="card small">
+          Test-retest: you are labelling again a sample of outputs you already labelled. Your first labels are hidden;
+          answer as if you saw each output for the first time. Agreement shows on the Calibration page.
+        </p>
+      )}
       <p className="muted">
-        Blind human review: grade each output against the expected answer without seeing the judge. The sample is
-        stratified by category, borderline cases first. Keys: <kbd>1</kbd> correct, <kbd>2</kbd> partial, <kbd>3</kbd>{" "}
-        incorrect, <kbd>Enter</kbd> save and next.
+        Blind human review: grade each output against the expected answer without seeing the judge.{" "}
+        {params.retest
+          ? "The retest sample is a seeded shuffle of outputs you labelled before."
+          : "The sample is stratified by category, borderline cases first."}{" "}
+        Keys: <kbd>1</kbd> correct, <kbd>2</kbd> partial, <kbd>3</kbd> incorrect, <kbd>Enter</kbd> save and next.
       </p>
       <form className="inline-form card" method="get">
         <label>
@@ -71,6 +81,7 @@ export default async function ReviewPage({ searchParams }: PageProps<"/review">)
         <label>
           Sample size <input type="number" name="size" min={1} max={200} defaultValue={params.size} />
         </label>
+        {params.retest && <input type="hidden" name="retest" value="1" />}
         <button type="submit" className="button">
           Start
         </button>
@@ -100,8 +111,14 @@ export default async function ReviewPage({ searchParams }: PageProps<"/review">)
     );
   }
 
-  const queue = buildReviewQueue(resultsRes.data, params.size, params.run);
-  const labelled = new Map<string, HumanLabelValue>(labelsRes.data.map((label) => [label.result_id, label.label]));
+  // In retest mode the queue holds results already labelled once and `labelled` holds only the retest labels,
+  // so the first label is never shown.
+  const queue = params.retest
+    ? buildRetestQueue(resultsRes.data, labelsRes.data, params.size, params.run)
+    : buildReviewQueue(resultsRes.data, params.size, params.run);
+  const labelled = new Map<string, HumanLabelValue>(
+    labelsRes.data.filter((label) => label.is_retest === params.retest).map((label) => [label.result_id, label.label]),
+  );
   const done = queue.filter((result) => labelled.has(result.id)).length;
   const next = currentItem(queue, labelled, params.result);
   const item = next ? toReviewItem(next) : null;
@@ -111,7 +128,10 @@ export default async function ReviewPage({ searchParams }: PageProps<"/review">)
       {header}
       <p className="muted small">
         {done} of {queue.length} labelled
-        {queue.length === 0 && " · this run has no completed outputs to review yet"}
+        {queue.length === 0 &&
+          (params.retest
+            ? " · label some outputs in the normal review first"
+            : " · this run has no completed outputs to review yet")}
       </p>
 
       {item ? (
@@ -148,6 +168,7 @@ export default async function ReviewPage({ searchParams }: PageProps<"/review">)
               current.id,
               params.run,
               item.resultId,
+              params.retest,
               params.result ? reviewHref(params) : null,
             )}
           />

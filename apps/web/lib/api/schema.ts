@@ -521,6 +521,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/rubrics/{rubric_id}/calibration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Calibration
+         * @description Judge-vs-human agreement and human test-retest, per rubric version (the history).
+         *
+         *     Pairs come from blind review labels on results the judge scored with that version.
+         */
+        get: operations["calibration_projects__project_id__rubrics__rubric_id__calibration_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/runs": {
         parameters: {
             query?: never;
@@ -710,6 +732,8 @@ export interface paths {
         /**
          * Record Label
          * @description Record (or overwrite) the current user's label for one result. Idempotent upsert.
+         *
+         *     With `retest`, the label is stored apart from the first one, so both can be compared.
          */
         put: operations["record_label_projects__project_id__runs__run_id__results__result_id__label_put"];
         post?: never;
@@ -743,6 +767,29 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AgreementOut */
+        AgreementOut: {
+            /**
+             * N
+             * @description Number of paired labels.
+             */
+            n: number;
+            /**
+             * Percent
+             * @description Observed agreement, 0..1. None without pairs.
+             */
+            percent: number | null;
+            /**
+             * Kappa
+             * @description Cohen's kappa. None when undefined.
+             */
+            kappa: number | null;
+            /**
+             * Matrix
+             * @description Confusion matrix; rows and columns in `classes`.
+             */
+            matrix: number[][];
+        };
         /** ApiKeyCreate */
         ApiKeyCreate: {
             /** Name */
@@ -800,6 +847,26 @@ export interface components {
             created_at: string;
             /** Revoked At */
             revoked_at: string | null;
+        };
+        /** CalibrationOut */
+        CalibrationOut: {
+            /**
+             * Rubric Id
+             * Format: uuid
+             */
+            rubric_id: string;
+            /** Classes */
+            classes: components["schemas"]["HumanLabelValue"][];
+            /**
+             * Judge Bands
+             * @description Judge scores in [low, high] read as partial.
+             */
+            judge_bands: number[];
+            /**
+             * Versions
+             * @description Newest version first.
+             */
+            versions: components["schemas"]["VersionCalibration"][];
         };
         /**
          * CaseIn
@@ -1042,6 +1109,12 @@ export interface components {
         LabelIn: {
             /** @description Human grade of the output. */
             label: components["schemas"]["HumanLabelValue"];
+            /**
+             * Retest
+             * @description A second blind label of an already labelled result (test-retest).
+             * @default false
+             */
+            retest: boolean;
         };
         /** LabelOut */
         LabelOut: {
@@ -1066,6 +1139,8 @@ export interface components {
              * Format: uuid
              */
             labeller_id: string;
+            /** Is Retest */
+            is_retest: boolean;
             /**
              * Updated At
              * Format: date-time
@@ -1736,6 +1811,25 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** VersionCalibration */
+        VersionCalibration: {
+            /**
+             * Rubric Version Id
+             * Format: uuid
+             */
+            rubric_version_id: string;
+            /** Version */
+            version: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** @description Rows: human label, columns: judge class. */
+            judge_vs_human: components["schemas"]["AgreementOut"];
+            /** @description Rows: first label, columns: retest label. */
+            retest: components["schemas"]["AgreementOut"];
         };
         /** VersionDetail */
         VersionDetail: {
@@ -3200,6 +3294,38 @@ export interface operations {
             };
         };
     };
+    calibration_projects__project_id__rubrics__rubric_id__calibration_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rubric_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalibrationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_runs_projects__project_id__runs_get: {
         parameters: {
             query?: never;
@@ -3571,6 +3697,13 @@ export interface operations {
             };
             /** @description Result not found in this run */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Retest of a result you have not labelled yet */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

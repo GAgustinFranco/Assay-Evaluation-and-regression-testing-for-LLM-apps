@@ -146,15 +146,17 @@ test("labels, keyboard shortcuts and query parsing", () => {
   assert.equal(parseLabel("partial"), "partial");
   assert.equal(parseLabel("great"), null);
   assert.deepEqual(["1", "2", "3", "4", "Enter"].map(labelForKey), ["correct", "partial", "incorrect", null, null]);
-  assert.deepEqual(parseReviewQuery({ run: "r1", size: "5", result: "x" }), {
+  assert.deepEqual(parseReviewQuery({ run: "r1", size: "5", result: "x", retest: "1" }), {
     run: "r1",
     size: 5,
     result: "x",
+    retest: true,
   });
   assert.deepEqual(parseReviewQuery({ size: "abc" }), {
     run: null,
     size: 20,
     result: null,
+    retest: false,
   });
   assert.equal(parseReviewQuery({ size: "0" }).size, 20);
   assert.equal(parseReviewQuery({ size: "9999" }).size, 200);

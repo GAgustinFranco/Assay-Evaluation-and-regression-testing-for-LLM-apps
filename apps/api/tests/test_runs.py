@@ -679,3 +679,79 @@ async def test_human_label_validation_and_roles(
     assert (await api.get(labels, headers=viewer["headers"])).status_code == 200
     stranger = await register(api, "eve@evil.com", org="Evil")
     assert (await api.get(labels, headers=stranger["headers"])).status_code in (403, 404)
+
+
+async def test_retest_labels_are_kept_apart_from_first_labels(
+    api: AsyncClient, db_app: FastAPI, queue: RecordingQueue, owner: dict[str, Any]
+) -> None:
+    pid, headers = owner["project_id"], owner["headers"]
+    run_id = await _completed_run(api, db_app, queue, owner)
+    result = (await api.get(f"/projects/{pid}/runs/{run_id}/results", headers=headers)).json()[0]
+    url = f"/projects/{pid}/runs/{run_id}/results/{result['id']}/label"
+
+    early = await api.put(url, json={"label": "correct", "retest": True}, headers=headers)
+    assert early.status_code == 409  # a retest needs a first label
+    await api.put(url, json={"label": "correct"}, headers=headers)
+    retest = await api.put(url, json={"label": "partial", "retest": True}, headers=headers)
+    assert retest.status_code == 200 and retest.json()["is_retest"] is True
+    await api.put(url, json={"label": "incorrect", "retest": True}, headers=headers)  # overwrite
+    labels = (await api.get(f"/projects/{pid}/runs/{run_id}/labels", headers=headers)).json()
+    assert {(lab["is_retest"], lab["label"]) for lab in labels} == {
+        (False, "correct"),
+        (True, "incorrect"),
+    }
+
+
+async def test_calibration_history_per_rubric_version(
+    api: AsyncClient, db_app: FastAPI, queue: RecordingQueue, owner: dict[str, Any]
+) -> None:
+    pid, headers = owner["project_id"], owner["headers"]
+    rubric = (
+        await api.post(f"/projects/{pid}/rubrics", json={"name": "qa"}, headers=headers)
+    ).json()
+    base = f"/projects/{pid}/rubrics/{rubric['id']}"
+    v1 = (await api.get(f"{base}/versions", headers=headers)).json()[0]["id"]
+    run_id = await _completed_run(api, db_app, queue, owner)
+    # Judge classes: Question 0 → correct, 1 → partial, 2 → incorrect.
+    scores = {"Question 0?": 0.9, "Question 1?": 0.5, "Question 2?": 0.1}
+    async with db_app.state.sessionmaker() as session:
+        for row in await session.scalars(
+            select(RunResult).where(RunResult.run_id == uuid.UUID(run_id))
+        ):
+            row.judge_score = scores[row.input.split("Q: ")[1]]
+            row.rubric_version_id = uuid.UUID(v1)
+        await session.commit()
+    results = (await api.get(f"/projects/{pid}/runs/{run_id}/results", headers=headers)).json()
+    by_question = {r["input"].split("Q: ")[1]: r["id"] for r in results}
+    runs = f"/projects/{pid}/runs/{run_id}/results"
+    human = {"Question 0?": "correct", "Question 1?": "correct", "Question 2?": "incorrect"}
+    for question, label in human.items():
+        await api.put(
+            f"{runs}/{by_question[question]}/label", json={"label": label}, headers=headers
+        )
+    retest_url = f"{runs}/{by_question['Question 0?']}/label"
+    await api.put(retest_url, json={"label": "correct", "retest": True}, headers=headers)
+    await api.post(
+        f"{base}/versions",
+        json={"criteria": [{"name": "ok", "description": "Is it right?"}], "note": "v2"},
+        headers=headers,
+    )
+
+    response = await api.get(f"{base}/calibration", headers=headers)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["classes"] == ["correct", "partial", "incorrect"]
+    latest, first = body["versions"]
+    assert (latest["version"], latest["judge_vs_human"]["n"], latest["retest"]["n"]) == (2, 0, 0)
+    judged = first["judge_vs_human"]
+    assert judged["n"] == 3 and judged["percent"] == pytest.approx(2 / 3)
+    # Rows human, columns judge: one "correct" the judge called "partial".
+    assert judged["matrix"] == [[1, 1, 0], [0, 0, 0], [0, 0, 1]]
+    assert judged["kappa"] == pytest.approx(0.5)
+    assert first["retest"]["n"] == 1 and first["retest"]["percent"] == 1.0
+
+    stranger = await register(api, "eve@evil.com", org="Evil")
+    assert (await api.get(f"{base}/calibration", headers=stranger["headers"])).status_code in (
+        403,
+        404,
+    )
