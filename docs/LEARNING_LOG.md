@@ -102,3 +102,10 @@ interview question with a short answer.
 - Current project = cookie validated against the user's projects; GET forms (`?from=1&to=2`) drive the diff view.
 - Trade-off: diff computed by the API (one source of truth, tested in Python) vs. in the browser (no round trip).
 - Q: Why is CSV import all-or-nothing? A: a half-imported version would be a silent, unreproducible dataset change.
+
+## T13 — Web runs and dashboard
+- Concepts: live progress by polling — a client `AutoRefresh` calls `router.refresh()` every 2 s while the run is
+  active (re-renders the server page with fresh data); results filtered via GET params (`?category=&status=`).
+- Recharts bars show each metric's mean with `ErrorBar` offsets `[mean-ci_low, ci_high-mean]`; one chart per unit.
+- Trade-off: polling (stateless, works through the BFF, stops when terminal) vs. SSE (instant, needs a stream proxy).
+- Q: Why error bars instead of bare means? A: with few cases two runs can differ by noise; overlap shows uncertainty.

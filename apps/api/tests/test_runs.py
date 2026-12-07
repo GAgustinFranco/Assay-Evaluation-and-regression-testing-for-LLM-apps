@@ -139,6 +139,7 @@ async def test_run_enqueues_cases_and_completes_with_metrics(
     assert first["output"].startswith("Fake answer")
     assert first["input_tokens"] > 0 and first["output_tokens"] > 0
     assert first["latency_ms"] > 0 and first["cost_usd"] == 0.0
+    assert first["category"] == "general" and first["case_key"]
 
 
 async def test_reenqueued_jobs_do_not_duplicate_results(
@@ -470,13 +471,14 @@ async def test_metrics_average_repetitions_per_case(
     body = (await api.get(url, headers=owner["headers"])).json()
     assert (body["repetitions"], body["confidence"]) == (2, 0.95)
     metrics = {m["name"]: m for m in body["metrics"]}
-    assert set(metrics) == {"checks_pass_rate", "latency_ms"}  # no judge configured
+    assert set(metrics) == {"checks_pass_rate", "latency_ms", "cost_usd"}  # no judge configured
     passed = metrics["checks_pass_rate"]
     assert (passed["n_cases"], passed["n_values"]) == (3, 6)
     assert passed["mean"] == pytest.approx(1 / 3)
     assert passed["within_case_std"] == 0.0  # the fake provider is deterministic
     assert (passed["ci_low"], passed["ci_high"]) == (0.0, 1.0)
     assert metrics["latency_ms"]["mean"] > 0
+    assert metrics["cost_usd"]["mean"] == 0.0  # the fake provider is free
 
 
 @pytest.mark.usefixtures("min_max_bootstrap")
