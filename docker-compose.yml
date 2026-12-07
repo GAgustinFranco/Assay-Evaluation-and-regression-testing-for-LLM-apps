@@ -1,4 +1,4 @@
-# Local stack: infrastructure plus api and worker. The web service is added in T11.
+# Local stack: infrastructure, api, worker and web.
 services:
   postgres:
     image: pgvector/pgvector:pg17
@@ -61,6 +61,17 @@ services:
       <<: *app-deps
       api:
         condition: service_started # the api applies migrations on start
+
+  # Next.js server; only it talks to the API (server-side), so the browser needs no CORS.
+  web:
+    build: ./apps/web
+    environment:
+      API_URL: http://api:8000
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_started
 
 volumes:
   postgres-data:

@@ -79,7 +79,7 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
 
 ## Web
 
-- [ ] **T11 [core] Web base** — Next.js, login, layout, typed API client generated from OpenAPI.
+- [x] **T11 [core] Web base** — Next.js, login, layout, typed API client generated from OpenAPI.
   - Done when: login/logout with token refresh works; authenticated layout with navigation; the API client
     is generated from the API's OpenAPI schema by an npm script; web service added to compose.
 

@@ -88,3 +88,10 @@ interview question with a short answer.
 - Plain httpx to Langfuse's ingestion API (generations with usage/cost, spans for future RAG steps); errors swallowed.
 - Trade-off: no SDK (zero new deps, full control, testable with MockTransport) vs. SDK batching/background flush.
 - Q: Why must export failures never fail a run? A: observability is a copy; Postgres is the source of truth.
+
+## T11 — Web base
+- Concepts: BFF pattern — only the Next.js server calls the API; JWTs live in httpOnly SameSite=Lax cookies
+  (JS can't read them); the Next 16 `proxy` refreshes a stale access token before the page renders.
+- Typed client: `npm run gen:api` turns the FastAPI OpenAPI schema into TS types; `openapi-fetch` checks paths/bodies.
+- Trade-off: server-side BFF (no tokens in the browser, no CORS) vs. SPA with tokens in localStorage (simpler, XSS-exposed).
+- Q: Why httpOnly cookies over localStorage? A: an XSS script can read localStorage but never an httpOnly cookie.
