@@ -22,6 +22,7 @@ from app.api.deps import (
     not_found,
     require_project_role,
 )
+from app.core.config import Settings
 from app.models import (
     CasePreference,
     Dataset,
@@ -110,6 +111,7 @@ class RunOut(BaseModel):
     done_cases: int = 0
     failed_cases: int = 0
     error: str | None
+    git_ref: str | None = None
     created_at: datetime
     started_at: datetime | None
     finished_at: datetime | None
@@ -154,7 +156,7 @@ async def _run(session: AsyncSession, access: ProjectAccess, run_id: uuid.UUID) 
     return run
 
 
-async def _run_out(session: AsyncSession, run: Run) -> RunOut:
+async def run_out(session: AsyncSession, run: Run) -> RunOut:
     done, failed = await result_counts(session, run.id)
     return RunOut.model_validate(run).model_copy(
         update={"done_cases": done, "failed_cases": failed}
@@ -165,26 +167,25 @@ def _unprocessable(detail: str) -> HTTPException:
     return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=detail)
 
 
-@router.post(
-    "",
-    response_model=RunOut,
-    status_code=status.HTTP_201_CREATED,
-    responses={503: {"description": "Job queue unavailable; the run is marked failed"}},
-)
-async def start_run(
+async def create_and_enqueue(
     body: RunCreate,
-    access: ProjectMember,
-    user: CurrentUser,
-    session: SessionDep,
-    settings: SettingsDep,
-    queue: QueueDep,
-) -> RunOut:
-    """Create a queued run and enqueue one job per dataset case."""
+    *,
+    project_id: uuid.UUID,
+    user_id: uuid.UUID | None,
+    session: AsyncSession,
+    settings: Settings,
+    queue: JobQueue,
+    git_ref: str | None = None,
+) -> Run:
+    """Validate references, create a queued run and enqueue one job per case and repetition.
+
+    Shared by the UI endpoint (user JWT) and the CI endpoint (project API key).
+    """
     dataset = await session.get(Dataset, body.dataset_id)
-    if dataset is None or dataset.project_id != access.project.id or dataset.archived_at:
+    if dataset is None or dataset.project_id != project_id or dataset.archived_at:
         raise not_found("Dataset")
     prompt = await session.get(Prompt, body.prompt_id)
-    if prompt is None or prompt.project_id != access.project.id or prompt.archived_at:
+    if prompt is None or prompt.project_id != project_id or prompt.archived_at:
         raise not_found("Prompt")
     dataset_version = await dataset_service.get_version(
         session, dataset, body.dataset_version or dataset.latest_version
@@ -199,7 +200,7 @@ async def start_run(
     rubric_version = None
     if body.rubric_id is not None:
         rubric = await session.get(Rubric, body.rubric_id)
-        if rubric is None or rubric.project_id != access.project.id:
+        if rubric is None or rubric.project_id != project_id:
             raise not_found("Rubric")
         rubric_version = await rubric_service.get_version(
             session, rubric, body.rubric_version or rubric.latest_version
@@ -210,14 +211,14 @@ async def start_run(
     try:
         run, cases = await create_run(
             session,
-            project_id=access.project.id,
+            project_id=project_id,
             dataset_version=dataset_version,
             prompt_version=prompt_version,
             provider=settings.llm_provider,
             model=body.model or default_model(settings.llm_provider, settings),
             temperature=body.temperature,
             max_tokens=body.max_tokens,
-            user_id=user.id,
+            user_id=user_id,
             checks=body.checks if body.checks is not None else parse_checks(dataset.checks),
             rubric_version=rubric_version,
             judge_provider=settings.judge_provider,
@@ -226,6 +227,7 @@ async def start_run(
         )
     except RunConfigError as exc:
         raise _unprocessable(str(exc)) from exc
+    run.git_ref = git_ref
     await session.commit()  # commit before enqueueing: a fast worker must find the run
 
     try:
@@ -245,7 +247,33 @@ async def start_run(
             status.HTTP_503_SERVICE_UNAVAILABLE, detail="Job queue unavailable"
         ) from exc
     await session.refresh(run)
-    return await _run_out(session, run)
+    return run
+
+
+@router.post(
+    "",
+    response_model=RunOut,
+    status_code=status.HTTP_201_CREATED,
+    responses={503: {"description": "Job queue unavailable; the run is marked failed"}},
+)
+async def start_run(
+    body: RunCreate,
+    access: ProjectMember,
+    user: CurrentUser,
+    session: SessionDep,
+    settings: SettingsDep,
+    queue: QueueDep,
+) -> RunOut:
+    """Create a queued run and enqueue one job per dataset case."""
+    run = await create_and_enqueue(
+        body,
+        project_id=access.project.id,
+        user_id=user.id,
+        session=session,
+        settings=settings,
+        queue=queue,
+    )
+    return await run_out(session, run)
 
 
 @router.get("", response_model=list[RunOut])
@@ -253,12 +281,12 @@ async def list_runs(access: ProjectViewer, session: SessionDep) -> list[RunOut]:
     runs = await session.scalars(
         select(Run).where(Run.project_id == access.project.id).order_by(Run.created_at.desc())
     )
-    return [await _run_out(session, run) for run in runs]
+    return [await run_out(session, run) for run in runs]
 
 
 @router.get("/{run_id}", response_model=RunOut)
 async def get_run(run_id: uuid.UUID, access: ProjectViewer, session: SessionDep) -> RunOut:
-    return await _run_out(session, await _run(session, access, run_id))
+    return await run_out(session, await _run(session, access, run_id))
 
 
 @router.post(
@@ -278,7 +306,7 @@ async def cancel_run(run_id: uuid.UUID, access: ProjectMember, session: SessionD
     if not cancelled:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Run already finished")
     await session.refresh(run)
-    return await _run_out(session, run)
+    return await run_out(session, run)
 
 
 @router.get("/{run_id}/results", response_model=list[ResultOut])
@@ -370,6 +398,11 @@ async def compare_runs(
     """Difference (this run - baseline) per metric with a paired bootstrap CI over shared cases."""
     candidate = await _run(session, access, run_id)
     baseline = await _run(session, access, baseline_id)
+    return await compare_pair(session, candidate, baseline)
+
+
+async def compare_pair(session: AsyncSession, candidate: Run, baseline: Run) -> RunComparisonOut:
+    """Paired comparison of two runs of the same project (shared with the CI endpoint)."""
     if candidate.dataset_version_id != baseline.dataset_version_id:
         raise _unprocessable("runs must evaluate the same dataset version to be compared")
     base_values = await run_metric_values(session, baseline.id)

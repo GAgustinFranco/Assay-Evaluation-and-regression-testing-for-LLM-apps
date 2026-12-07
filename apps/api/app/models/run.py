@@ -82,6 +82,8 @@ class Run(Base):
     judge_provider: Mapped[str | None] = mapped_column(String(32))
     judge_model: Mapped[str | None] = mapped_column(String(200))
     error: Mapped[str | None] = mapped_column(Text)
+    # Branch/ref that triggered a CI run (e.g. "main"); lets the regression gate find baselines.
+    git_ref: Mapped[str | None] = mapped_column(String(200), index=True)
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )
