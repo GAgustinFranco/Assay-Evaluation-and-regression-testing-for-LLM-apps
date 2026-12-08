@@ -136,7 +136,7 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
 
 ## Integrations
 
-- [ ] **T21 [core] MCP server** — Tools such as run_eval, get_results, compare_runs, list_datasets; documented
+- [x] **T21 [core] MCP server** — Tools such as run_eval, get_results, compare_runs, list_datasets; documented
   usage with an MCP client.
   - Done when: an MCP server built with the official Python SDK exposes the tools over stdio; docs show how
     to connect it from an MCP client; tools are tested against the fake provider.

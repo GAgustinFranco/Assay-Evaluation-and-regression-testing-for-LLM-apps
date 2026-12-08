@@ -162,9 +162,14 @@ async def create_prompt(
 
 @router.get("", response_model=list[PromptOut])
 async def list_prompts(access: ProjectViewer, session: SessionDep) -> list[Prompt]:
+    return await active_prompts(session, access.project.id)
+
+
+async def active_prompts(session: AsyncSession, project_id: uuid.UUID) -> list[Prompt]:
+    """Prompts of a project that are not archived (shared with the API-key endpoint)."""
     result = await session.scalars(
         select(Prompt)
-        .where(Prompt.project_id == access.project.id, Prompt.archived_at.is_(None))
+        .where(Prompt.project_id == project_id, Prompt.archived_at.is_(None))
         .order_by(Prompt.created_at, Prompt.name)
     )
     return list(result)

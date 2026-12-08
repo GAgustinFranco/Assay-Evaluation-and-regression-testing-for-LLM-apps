@@ -63,7 +63,8 @@ def test_token_signed_with_other_secret_is_rejected() -> None:
 def test_unsigned_alg_none_token_is_rejected() -> None:
     now = datetime.now(UTC)
     claims = {"sub": str(uuid.uuid4()), "type": "access", "iat": now, "exp": now + timedelta(1)}
-    token = jwt.encode(claims, key=None, algorithm="none")
+    # "" (not None): with `cryptography` installed (pulled in by `mcp`) the stubs reject None.
+    token = jwt.encode(claims, key="", algorithm="none")
 
     with pytest.raises(InvalidTokenError):
         decode_token(token, "access", SETTINGS)

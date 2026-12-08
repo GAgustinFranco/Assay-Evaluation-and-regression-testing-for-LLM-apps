@@ -352,7 +352,11 @@ async def list_results(
     run_id: uuid.UUID, access: ProjectViewer, session: SessionDep
 ) -> list[ResultOut]:
     """Results with their case key, category and expected answer (for filtering and review)."""
-    run = await _run(session, access, run_id)
+    return await results_out(session, await _run(session, access, run_id))
+
+
+async def results_out(session: AsyncSession, run: Run) -> list[ResultOut]:
+    """A run's results joined with their cases (shared with the API-key endpoint)."""
     rows = await session.execute(
         select(RunResult, DatasetCase.key, DatasetCase.category, DatasetCase.expected_answer)
         .join(DatasetCase, DatasetCase.id == RunResult.case_id)
@@ -420,7 +424,11 @@ async def run_metrics(
     run_id: uuid.UUID, access: ProjectViewer, session: SessionDep
 ) -> RunMetricsOut:
     """Mean, std and 95% bootstrap CI per metric, resampling cases (repetitions averaged first)."""
-    run = await _run(session, access, run_id)
+    return await metrics_out(session, await _run(session, access, run_id))
+
+
+async def metrics_out(session: AsyncSession, run: Run) -> RunMetricsOut:
+    """Per-metric summaries of one run (shared with the API-key endpoint)."""
     metrics = []
     for name, per_case in (await run_metric_values(session, run.id)).items():
         summary = summarize(per_case, seed=STATS_SEED)
