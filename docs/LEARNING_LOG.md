@@ -146,3 +146,10 @@ interview question with a short answer.
 - Two-stage retrieval: bi-encoder/BM25 candidates → cross-encoder rerank (TEI, swappable; fake in tests). recall@k, MRR.
 - Trade-off: an unconstrained `vector` column lets collections use different models but rules out an HNSW index.
 - Q: Why RRF instead of averaging scores? A: cosine and ts_rank live on different scales; ranks are comparable.
+
+## T19 — RAG pipeline with LangGraph
+- Concepts: `StateGraph` with a typed `TypedDict` state, a reducer (`Annotated[list, operator.add]`) to accumulate trace
+  steps, and a conditional edge (verify → rewrite while not grounded, capped at 2 retries + `recursion_limit` guard).
+- Citations use short markers ([S1]) mapped to chunk ids; groundedness is a fail-closed judge verdict (no citations → not grounded).
+- Trade-off: LangGraph only orchestrates; nodes call our provider layer, so tests stay offline but we skip LangChain's integrations.
+- Q: Why cap retries? A: unbounded self-correction burns quota and latency; after 2 tries, return "not grounded" honestly.

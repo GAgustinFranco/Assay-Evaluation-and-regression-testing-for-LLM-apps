@@ -7,8 +7,20 @@ is comparable. On Postgres, `rag_chunks` also has a generated `content_tsv` tsve
 
 import uuid
 from datetime import datetime
+from typing import Any
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -68,3 +80,57 @@ class RagChunk(Base):
     start_char: Mapped[int] = mapped_column(Integer)
     end_char: Mapped[int] = mapped_column(Integer)
     embedding: Mapped[list[float]] = mapped_column(Vector())
+
+
+class RagQuery(Base):
+    """One question answered by the LangGraph RAG pipeline: the final answer plus its totals.
+
+    Its per-node steps live in `rag_trace_steps`: our own traces always stay in Postgres, while
+    Langfuse (if configured) only receives a copy.
+    """
+
+    __tablename__ = "rag_queries"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    collection_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("rag_collections.id", ondelete="CASCADE"), index=True
+    )
+    question: Mapped[str] = mapped_column(Text)
+    search_query: Mapped[str] = mapped_column(Text)  # the last rewritten query
+    answer: Mapped[str] = mapped_column(Text)
+    # [{"marker": "S1", "chunk_id": "...", "document_id": "..."}], in order of first use.
+    citations: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    grounded: Mapped[bool] = mapped_column(Boolean)
+    verdict_reason: Mapped[str] = mapped_column(Text, default="")
+    attempts: Mapped[int] = mapped_column(Integer)
+    llm_provider: Mapped[str] = mapped_column(String(50))
+    llm_model: Mapped[str] = mapped_column(String(200))
+    judge_provider: Mapped[str] = mapped_column(String(50))
+    judge_model: Mapped[str] = mapped_column(String(200))
+    latency_ms: Mapped[float] = mapped_column(Float)
+    input_tokens: Mapped[int] = mapped_column(Integer)
+    output_tokens: Mapped[int] = mapped_column(Integer)
+    cost_usd: Mapped[float] = mapped_column(Float)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RagTraceStep(Base):
+    """One executed graph node (rewrite, retrieve, rerank, generate or verify) of a RagQuery."""
+
+    __tablename__ = "rag_trace_steps"
+    __table_args__ = (UniqueConstraint("query_id", "sequence"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    query_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("rag_queries.id", ondelete="CASCADE"), index=True
+    )
+    sequence: Mapped[int] = mapped_column(Integer)  # execution order, from 0
+    attempt: Mapped[int] = mapped_column(Integer)  # 1 for the first pass, 2-3 for retries
+    node: Mapped[str] = mapped_column(String(32))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    latency_ms: Mapped[float] = mapped_column(Float)
+    input: Mapped[dict[str, Any]] = mapped_column(JSON)
+    output: Mapped[dict[str, Any]] = mapped_column(JSON)
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cost_usd: Mapped[float] = mapped_column(Float, default=0.0)

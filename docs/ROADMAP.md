@@ -123,7 +123,7 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
     hybrid search fuses vector and full-text results (e.g. RRF); a local cross-encoder reranks; recall@k is
     computed on a labeled set.
 
-- [ ] **T19 [core] RAG pipeline with LangGraph** — Rewrite query, retrieve, rerank, generate with citations,
+- [x] **T19 [core] RAG pipeline with LangGraph** — Rewrite query, retrieve, rerank, generate with citations,
   verify groundedness, conditional retry loop (max 2), every node calling our provider layer, traced to
   Langfuse. Add a short ADR "Why LangGraph only here".
   - Done when: the graph runs end to end with the fake provider in tests; the retry loop stops after 2;
