@@ -10,7 +10,7 @@ import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime
-from typing import Annotated, Self
+from typing import Annotated, Any, Self
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field, model_validator
@@ -20,10 +20,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import ProjectAccess, SessionDep, SettingsDep, not_found, require_project_role
 from app.core.config import Settings
-from app.models import RagChunk, RagCollection, RagDocument, Role
+from app.models import RagChunk, RagCollection, RagDocument, RagQuery, RagTraceStep, Role
+from app.observability.langfuse import LangfuseExporter, trace_scope
 from app.providers import Provider, ProviderError, provider_for
+from app.providers.factory import default_judge_model
+from app.providers.traced import TracedProvider
 from app.rag.chunking import ChunkingStrategy
 from app.rag.metrics import dedupe, recall_at_k, reciprocal_rank
+from app.rag.pipeline import MAX_RETRIES, RagPipeline, to_records
 from app.rag.rerank import Reranker, build_reranker
 from app.rag.store import (
     Candidates,
@@ -487,3 +491,132 @@ async def evaluate(
         for mode in EvalMode
     }
     return EvaluateOut(ks=body.ks, modes=modes, cases=cases)
+
+
+# ------------------------------------------------------------------- RAG pipeline (LangGraph)
+
+
+class AskRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+    k: int = Field(default=5, ge=1, le=20, description="Sources shown to the generator.")
+    candidates: int = Field(default=30, ge=1, le=200, description="First-stage results per list.")
+    max_retries: int = Field(default=MAX_RETRIES, ge=0, le=MAX_RETRIES)
+
+
+class CitationOut(BaseModel):
+    marker: str
+    chunk_id: uuid.UUID
+    document_id: uuid.UUID
+    start_char: int
+    end_char: int
+
+
+class TraceStepOut(BaseModel):
+    model_config = {"from_attributes": True}
+
+    sequence: int
+    attempt: int
+    node: str
+    started_at: datetime
+    latency_ms: float
+    input: dict[str, Any]
+    output: dict[str, Any]
+    input_tokens: int
+    output_tokens: int
+    cost_usd: float
+
+
+class RagQueryOut(BaseModel):
+    model_config = {"from_attributes": True}
+
+    id: uuid.UUID
+    collection_id: uuid.UUID
+    question: str
+    search_query: str
+    answer: str
+    citations: list[CitationOut]
+    grounded: bool
+    verdict_reason: str
+    attempts: int
+    llm_provider: str
+    llm_model: str
+    judge_provider: str
+    judge_model: str
+    latency_ms: float
+    input_tokens: int
+    output_tokens: int
+    cost_usd: float
+    created_at: datetime
+    steps: list[TraceStepOut]
+
+
+async def _query_out(session: AsyncSession, query: RagQuery) -> RagQueryOut:
+    steps = await session.scalars(
+        select(RagTraceStep)
+        .where(RagTraceStep.query_id == query.id)
+        .order_by(RagTraceStep.sequence)
+    )
+    fields = {name: getattr(query, name) for name in RagQueryOut.model_fields if name != "steps"}
+    return RagQueryOut(**fields, steps=[TraceStepOut.model_validate(s) for s in steps])
+
+
+@router.post("/{collection_id}/ask", response_model=RagQueryOut)
+async def ask(
+    collection_id: uuid.UUID,
+    body: AskRequest,
+    access: ProjectViewer,
+    session: SessionDep,
+    settings: SettingsDep,
+) -> RagQueryOut:
+    """Answer a question with the LangGraph pipeline; the answer and per-node trace are stored.
+
+    rewrite -> retrieve -> rerank -> generate (citing chunk ids) -> verify groundedness, retrying
+    from rewrite while the answer is not grounded, at most `max_retries` (<= 2) times.
+    """
+    collection = await _collection(session, access, collection_id)
+    query_id = uuid.uuid4()
+    exporter = LangfuseExporter.from_settings(settings)
+    llm: Provider = provider_for("llm", settings)
+    judge: Provider = provider_for("judge", settings, model=default_judge_model(settings))
+    if exporter is not None:  # optional copy of every model call to Langfuse
+        llm, judge = TracedProvider(llm, exporter), TracedProvider(judge, exporter)
+    try:
+        async with _retrievers(settings) as (embedder, reranker):
+            pipeline = RagPipeline(
+                session=session,
+                collection=collection,
+                llm=llm,
+                judge=judge,
+                embedder=embedder,
+                reranker=reranker,
+                k=body.k,
+                candidates=body.candidates,
+                exporter=exporter,
+            )
+            with trace_scope("rag.ask", key=f"rag-query:{query_id}"):
+                state = await pipeline.run(body.question, max_retries=body.max_retries)
+    finally:
+        await llm.aclose()
+        await judge.aclose()
+        if exporter is not None:
+            await exporter.aclose()
+
+    query, steps = to_records(state, query_id=query_id, collection=collection, llm=llm, judge=judge)
+    session.add(query)
+    await session.flush()  # the query row must exist before its steps reference it
+    session.add_all(steps)
+    await session.commit()
+    await session.refresh(query)
+    return await _query_out(session, query)
+
+
+@router.get("/{collection_id}/queries/{query_id}", response_model=RagQueryOut)
+async def get_query(
+    collection_id: uuid.UUID, query_id: uuid.UUID, access: ProjectViewer, session: SessionDep
+) -> RagQueryOut:
+    """A stored pipeline answer with its per-node trace."""
+    collection = await _collection(session, access, collection_id)
+    query = await session.get(RagQuery, query_id)
+    if query is None or query.collection_id != collection.id:
+        raise not_found("Query")
+    return await _query_out(session, query)
