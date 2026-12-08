@@ -161,3 +161,10 @@ interview question with a short answer.
 - Dependency inversion: the eval engine owns a `RagTarget` protocol; the worker (composition root) injects the LangGraph adapter.
 - Trade-off: LLM-judged metrics need no labeled chunks but inherit judge bias; calibrate them against human labels (T16).
 - Q: Why not reuse the pipeline's own groundedness verdict as faithfulness? A: the system must not grade itself; the eval judge is independent and claim-level.
+
+## T21 — MCP server
+- Concepts: MCP = JSON-RPC protocol where a client (Claude Desktop, IDE agent) discovers and calls server tools; stdio
+  transport (stdout is the protocol channel, never print); `MCPServer` (`mcp` 2.x, ex-FastMCP) builds input schemas from type hints.
+- The server is a thin API client authenticated with a project API key (same `/ci` endpoints as the CLI): one scope, no DB creds.
+- Trade-off: going through HTTP adds a hop and needs the API running, but keeps auth/tenancy and logic in one place.
+- Q: Why raise `ToolError` instead of any exception? A: it returns `isError` with a readable message the model can act on; crashes only say "Error executing tool".

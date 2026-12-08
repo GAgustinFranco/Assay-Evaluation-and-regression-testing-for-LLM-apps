@@ -167,9 +167,14 @@ async def create_dataset(
 
 @router.get("", response_model=list[DatasetOut])
 async def list_datasets(access: ProjectViewer, session: SessionDep) -> list[Dataset]:
+    return await active_datasets(session, access.project.id)
+
+
+async def active_datasets(session: AsyncSession, project_id: uuid.UUID) -> list[Dataset]:
+    """Datasets of a project that are not archived (shared with the API-key endpoint)."""
     result = await session.scalars(
         select(Dataset)
-        .where(Dataset.project_id == access.project.id, Dataset.archived_at.is_(None))
+        .where(Dataset.project_id == project_id, Dataset.archived_at.is_(None))
         .order_by(Dataset.created_at, Dataset.name)
     )
     return list(result)

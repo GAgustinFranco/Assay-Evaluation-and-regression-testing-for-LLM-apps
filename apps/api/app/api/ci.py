@@ -1,4 +1,4 @@
-"""Endpoints for the CLI / GitHub Action, authenticated with a project API key.
+"""Endpoints for the CLI / GitHub Action and the MCP server, authenticated with a project API key.
 
 The regression gate flow: start a run tagged with the git ref (`POST /ci/runs`), poll it
 (`GET /ci/runs/{id}`), find the newest completed run of the baseline ref on the same dataset
@@ -14,17 +14,23 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from app.api.datasets import DatasetOut, active_datasets
 from app.api.deps import ApiKeyProject, SessionDep, SettingsDep, not_found
+from app.api.prompts import PromptOut, active_prompts
 from app.api.runs import (
     QueueDep,
+    ResultOut,
     RunComparisonOut,
     RunCreate,
+    RunMetricsOut,
     RunOut,
     compare_pair,
     create_and_enqueue,
+    metrics_out,
+    results_out,
     run_out,
 )
-from app.models import Project, PromptVersion, Run, RunStatus
+from app.models import Dataset, Project, Prompt, PromptVersion, Run, RunStatus
 
 router = APIRouter(prefix="/ci", tags=["ci"])
 
@@ -47,6 +53,16 @@ async def whoami(project: ApiKeyProject) -> CiWhoAmI:
     return CiWhoAmI(
         project_id=project.id, organization_id=project.organization_id, project_name=project.name
     )
+
+
+@router.get("/datasets", response_model=list[DatasetOut])
+async def list_ci_datasets(project: ApiKeyProject, session: SessionDep) -> list[Dataset]:
+    return await active_datasets(session, project.id)
+
+
+@router.get("/prompts", response_model=list[PromptOut])
+async def list_ci_prompts(project: ApiKeyProject, session: SessionDep) -> list[Prompt]:
+    return await active_prompts(session, project.id)
 
 
 async def _project_run(session: AsyncSession, project: Project, run_id: uuid.UUID) -> Run:
@@ -85,6 +101,20 @@ async def start_ci_run(
 @router.get("/runs/{run_id}", response_model=RunOut)
 async def get_ci_run(run_id: uuid.UUID, project: ApiKeyProject, session: SessionDep) -> RunOut:
     return await run_out(session, await _project_run(session, project, run_id))
+
+
+@router.get("/runs/{run_id}/results", response_model=list[ResultOut])
+async def list_ci_results(
+    run_id: uuid.UUID, project: ApiKeyProject, session: SessionDep
+) -> list[ResultOut]:
+    return await results_out(session, await _project_run(session, project, run_id))
+
+
+@router.get("/runs/{run_id}/metrics", response_model=RunMetricsOut)
+async def ci_run_metrics(
+    run_id: uuid.UUID, project: ApiKeyProject, session: SessionDep
+) -> RunMetricsOut:
+    return await metrics_out(session, await _project_run(session, project, run_id))
 
 
 @router.get(
