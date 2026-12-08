@@ -12,6 +12,7 @@ from app.api.health import router as health_router
 from app.api.organizations import router as organizations_router
 from app.api.projects import router as projects_router
 from app.api.prompts import router as prompts_router
+from app.api.rag import router as rag_router
 from app.api.rubrics import router as rubrics_router
 from app.api.runs import router as runs_router
 from app.core.config import Settings, get_settings
@@ -54,6 +55,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(rubrics_router)
     app.include_router(runs_router)
     app.include_router(ci_router)
+    app.include_router(rag_router)
     return app
 
 

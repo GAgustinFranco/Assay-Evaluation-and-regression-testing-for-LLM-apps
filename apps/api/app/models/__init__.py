@@ -7,6 +7,7 @@ from app.models.organization import Membership, Organization, Role
 from app.models.preference import CasePreference, PreferenceChoice
 from app.models.project import Project
 from app.models.prompt import Prompt, PromptVersion
+from app.models.rag import RagChunk, RagCollection, RagDocument
 from app.models.rubric import Rubric, RubricVersion
 from app.models.run import ResultStatus, Run, RunResult, RunStatus
 from app.models.user import User
@@ -25,6 +26,9 @@ __all__ = [
     "Project",
     "Prompt",
     "PromptVersion",
+    "RagChunk",
+    "RagCollection",
+    "RagDocument",
     "ResultStatus",
     "Role",
     "Rubric",

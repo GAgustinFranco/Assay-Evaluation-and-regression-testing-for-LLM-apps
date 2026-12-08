@@ -69,6 +69,10 @@ class Settings(BaseSettings):
     groq_model: str = "llama-3.1-8b-instant"
     groq_rpm: float = Field(default=30, ge=0)
 
+    # RAG reranking (T18): `fake` (offline, deterministic) or `tei` (local cross-encoder server).
+    reranker_provider: Literal["fake", "tei"] = "fake"
+    reranker_base_url: str = "http://localhost:8081"
+
     # Optional Langfuse export (T10). Enabled only when both keys are set; empty values = off.
     langfuse_public_key: SecretStr | None = None
     langfuse_secret_key: SecretStr | None = None

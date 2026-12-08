@@ -117,7 +117,7 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
 
 ## RAG
 
-- [ ] **T18 [core] RAG ingestion and retrieval** — Document upload, chunking strategies, embeddings in pgvector,
+- [x] **T18 [core] RAG ingestion and retrieval** — Document upload, chunking strategies, embeddings in pgvector,
   hybrid search (vector + full-text), cross-encoder reranking, retrieval metrics (recall@k).
   - Done when: documents are chunked (at least 2 strategies), embedded via Ollama and stored in pgvector;
     hybrid search fuses vector and full-text results (e.g. RRF); a local cross-encoder reranks; recall@k is

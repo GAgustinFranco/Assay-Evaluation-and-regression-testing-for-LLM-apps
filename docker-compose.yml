@@ -28,6 +28,17 @@ services:
       timeout: 5s
       retries: 10
 
+  # Optional local cross-encoder reranker (T18), CPU only. Not started by a plain `up`:
+  # `docker compose --profile rag up -d reranker`, then RERANKER_PROVIDER=tei.
+  reranker:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.5
+    profiles: ["rag"]
+    command: ["--model-id", "BAAI/bge-reranker-base"]
+    ports:
+      - "${RERANKER_PORT:-8081}:80"
+    volumes:
+      - reranker-models:/data
+
   # API and worker share one image; settings come from .env, with hosts pointed at compose services.
   api:
     build: ./apps/api
@@ -76,3 +87,4 @@ services:
 volumes:
   postgres-data:
   redis-data:
+  reranker-models:

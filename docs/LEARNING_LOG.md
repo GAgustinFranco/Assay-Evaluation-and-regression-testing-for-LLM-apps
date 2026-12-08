@@ -139,3 +139,10 @@ interview question with a short answer.
 - Gate = drop > threshold AND 95% CI below 0; exit codes 0/1/2; composite Action posts one sticky PR comment (marker).
 - Trade-off: requiring significance avoids flaky failures from LLM noise but can miss real small drops on tiny datasets.
 - Q: Why not fail on any drop of the mean? A: with N cases, two identical prompts differ by chance; the CI says if it's real.
+
+## T18 — RAG ingestion and retrieval
+- Concepts: fixed (sliding window + overlap) vs recursive (paragraph → sentence → word) chunking with char offsets;
+  pgvector `<=>` cosine distance; Postgres `tsvector` (generated column + GIN) with OR `to_tsquery`; RRF fusion.
+- Two-stage retrieval: bi-encoder/BM25 candidates → cross-encoder rerank (TEI, swappable; fake in tests). recall@k, MRR.
+- Trade-off: an unconstrained `vector` column lets collections use different models but rules out an HNSW index.
+- Q: Why RRF instead of averaging scores? A: cosine and ts_rank live on different scales; ranks are comparable.
