@@ -326,11 +326,20 @@ def test_clean_query_and_verdict_parsing() -> None:
 
 
 def test_langgraph_stays_out_of_the_eval_engine() -> None:
-    """ADR 0002: only the RAG pipeline may import LangGraph/LangChain."""
+    """ADR 0002: only the RAG pipeline may import LangGraph/LangChain.
+
+    The eval engine (app/services) imports nothing from app.rag: RAG runs reach the pipeline
+    through the `RagTarget` protocol. The worker, as composition root, may import the adapter
+    (app.rag.target) to inject it, but never LangGraph or the pipeline module directly.
+    """
     app_dir = Path(__file__).resolve().parents[1] / "app"
-    forbidden = ("langgraph", "langchain", "langsmith", "app.rag.pipeline")
+    framework = ("langgraph", "langchain", "langsmith", "app.rag.pipeline")
+    rules: list[tuple[Path, tuple[str, ...]]] = [
+        (path, (*framework, "app.rag")) for path in (app_dir / "services").glob("*.py")
+    ]
+    rules.append((app_dir / "worker.py", framework))
     offenders: list[str] = []
-    for path in [*(app_dir / "services").glob("*.py"), app_dir / "worker.py"]:
+    for path, forbidden in rules:
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Import):
                 names = [alias.name for alias in node.names]

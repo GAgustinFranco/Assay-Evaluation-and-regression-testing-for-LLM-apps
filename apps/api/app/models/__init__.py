@@ -9,7 +9,7 @@ from app.models.project import Project
 from app.models.prompt import Prompt, PromptVersion
 from app.models.rag import RagChunk, RagCollection, RagDocument, RagQuery, RagTraceStep
 from app.models.rubric import Rubric, RubricVersion
-from app.models.run import ResultStatus, Run, RunResult, RunStatus
+from app.models.run import ResultStatus, Run, RunResult, RunStatus, RunTarget
 from app.models.user import User
 
 __all__ = [
@@ -38,6 +38,7 @@ __all__ = [
     "Run",
     "RunResult",
     "RunStatus",
+    "RunTarget",
     "Split",
     "User",
 ]

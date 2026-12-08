@@ -153,3 +153,11 @@ interview question with a short answer.
 - Citations use short markers ([S1]) mapped to chunk ids; groundedness is a fail-closed judge verdict (no citations → not grounded).
 - Trade-off: LangGraph only orchestrates; nodes call our provider layer, so tests stay offline but we skip LangChain's integrations.
 - Q: Why cap retries? A: unbounded self-correction burns quota and latency; after 2 tries, return "not grounded" honestly.
+
+## T20 — RAG evaluation
+- Concepts: faithfulness (claims supported by contexts), context relevance (relevant share of top-k), citation correctness
+  (sentence→cited source support; unknown markers count wrong) as judge-scored 0..1 eval types stored per result.
+- Run `target` "llm" vs "rag" on the same dataset; the paired comparator compares shared metrics (RAG ones need both runs RAG).
+- Dependency inversion: the eval engine owns a `RagTarget` protocol; the worker (composition root) injects the LangGraph adapter.
+- Trade-off: LLM-judged metrics need no labeled chunks but inherit judge bias; calibrate them against human labels (T16).
+- Q: Why not reuse the pipeline's own groundedness verdict as faithfulness? A: the system must not grade itself; the eval judge is independent and claim-level.

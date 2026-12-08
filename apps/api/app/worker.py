@@ -1,5 +1,8 @@
 """ARQ worker: executes run case jobs. Start it with `uv run arq app.worker.WorkerSettings`.
 
+The worker is the *composition root*: it builds the concrete pieces (DB sessions, providers,
+the RAG pipeline target) and injects them into the eval engine, which only knows protocols.
+
 ARQ passes every job a `ctx` dict: what `startup` puts there (DB sessions, providers) is shared
 by all jobs of this worker process, plus per-job keys such as `job_try` (1 on the first try).
 """
@@ -15,8 +18,10 @@ from app.core.logging import configure_logging
 from app.db.session import create_engine, create_sessionmaker
 from app.observability.langfuse import LangfuseExporter
 from app.providers.base import Provider, ProviderError
-from app.providers.factory import build_provider
+from app.providers.factory import build_provider, provider_for
 from app.providers.traced import TracedProvider
+from app.rag.rerank import build_reranker
+from app.rag.target import PipelineRagTarget
 from app.services.runs import execute_case
 
 
@@ -55,10 +60,18 @@ async def startup(ctx: dict[str, Any]) -> None:
     ctx["settings"] = settings
     ctx["engine"] = engine
     ctx["sessionmaker"] = create_sessionmaker(engine)
-    ctx["providers"] = ProviderCache(settings, LangfuseExporter.from_settings(settings))
+    exporter = LangfuseExporter.from_settings(settings)
+    ctx["providers"] = ProviderCache(settings, exporter)
+    # HTTP clients open no connection until their first request: an unused target costs nothing.
+    ctx["rag_target"] = PipelineRagTarget(
+        embedder=provider_for("embedding", settings),
+        reranker=build_reranker(settings),
+        exporter=exporter,
+    )
 
 
 async def shutdown(ctx: dict[str, Any]) -> None:
+    await ctx["rag_target"].aclose()
     await ctx["providers"].aclose()
     await ctx["engine"].dispose()
 
@@ -75,6 +88,7 @@ async def run_case(ctx: dict[str, Any], run_id: str, case_id: str, repetition: i
             repetition,
             attempt=attempt,
             final_attempt=attempt >= settings.run_job_max_tries,
+            rag_target=ctx.get("rag_target"),
         )
     except ProviderError as exc:
         # Transient failure that outlived the provider's own backoff: re-queue the job later.
