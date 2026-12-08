@@ -1,6 +1,6 @@
 # ADR 0002 — LangGraph only for the RAG pipeline
 
-- Status: accepted (T19)
+- Status: accepted (T19), amended (T20)
 - Date: 2026-12-08
 
 ## Context
@@ -36,3 +36,14 @@ Every node body is our own code: model calls go through our provider layer (`Pro
 - A small custom loop would also work for one graph; LangGraph pays off once T23 adds an agent
   with tool calls and human approval (interrupts, checkpoints).
 - Upgrading LangGraph can change its typing; node functions are typed with a small `Protocol`.
+
+## Amendment (T20): RAG as an eval-run target
+
+Runs can now target the RAG pipeline, so the worker process necessarily executes LangGraph code.
+The boundary moves from "the worker never loads LangGraph" to "the eval engine never depends on
+it": `app/services/rag_eval.py` defines a `RagTarget` protocol and a plain `RagAnswer`;
+`app/rag/target.py` adapts `RagPipeline` to it; the worker (composition root) builds that adapter
+and injects it into `execute_case`. The guard test now forbids `app/services/*` from importing
+anything under `app.rag`, and the worker from importing LangGraph/LangChain or the pipeline
+module directly (it may import the adapter). Tests inject a fake target, so the engine's tests
+stay independent of LangGraph.

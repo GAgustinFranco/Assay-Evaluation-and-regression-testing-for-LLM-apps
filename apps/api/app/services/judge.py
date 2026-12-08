@@ -151,7 +151,7 @@ def _json_text(reply: str) -> str:
     return reply[start : end + 1] if 0 <= start < end else reply.strip()
 
 
-def _validate[M: BaseModel](model: type[M], reply: str) -> M:
+def validate_reply[M: BaseModel](model: type[M], reply: str) -> M:
     try:
         return model.model_validate_json(_json_text(reply))
     except ValidationError as exc:
@@ -166,7 +166,7 @@ def _validate[M: BaseModel](model: type[M], reply: str) -> M:
 def parse_verdict(reply: str, criteria: Sequence[Criterion]) -> Verdict:
     """Judge reply -> scored `Verdict`. Raises `JudgeError` on invalid JSON, unknown or missing
     criteria and unknown levels."""
-    parsed = _validate(JudgeReply, reply)
+    parsed = validate_reply(JudgeReply, reply)
     by_name = {criterion.name: criterion for criterion in criteria}
     seen = [judgment.criterion for judgment in parsed.criteria]
     missing = [name for name in by_name if name not in seen]
@@ -199,13 +199,13 @@ def parse_verdict(reply: str, criteria: Sequence[Criterion]) -> Verdict:
 
 
 def parse_pairwise(reply: str) -> PairwiseReply:
-    return _validate(PairwiseReply, reply)
+    return validate_reply(PairwiseReply, reply)
 
 
 # ------------------------------------------------------------------------------ judging
 
 
-async def _ask[T](provider: Provider, prompt: str, parse: Callable[[str], T]) -> tuple[T, int]:
+async def ask_judge[T](provider: Provider, prompt: str, parse: Callable[[str], T]) -> tuple[T, int]:
     """Call the judge and parse; on a parse error retry once with a repair prompt.
 
     Provider errors propagate unchanged so the caller (the run job) can decide to retry later.
@@ -235,7 +235,9 @@ async def judge_response(
     response: str,
 ) -> JudgeOutcome:
     prompt = judge_prompt(criteria, question=question, reference=reference, response=response)
-    verdict, attempts = await _ask(provider, prompt, lambda text: parse_verdict(text, criteria))
+    verdict, attempts = await ask_judge(
+        provider, prompt, lambda text: parse_verdict(text, criteria)
+    )
     return JudgeOutcome(
         verdict=verdict, attempts=attempts, provider=provider.name, model=provider.model
     )
@@ -264,8 +266,8 @@ async def judge_pair(
             criteria, question=question, reference=reference, first=first, second=second
         )
 
-    ab, _ = await _ask(provider, ask(response_a, response_b), parse_pairwise)
-    ba, _ = await _ask(provider, ask(response_b, response_a), parse_pairwise)
+    ab, _ = await ask_judge(provider, ask(response_a, response_b), parse_pairwise)
+    ba, _ = await ask_judge(provider, ask(response_b, response_a), parse_pairwise)
     a_first, b_first = _A_SHOWN_FIRST[ab.winner], _B_SHOWN_FIRST[ba.winner]
     winner, consistent = reconcile(a_first, b_first)
     return PairwiseVerdict(

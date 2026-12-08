@@ -129,7 +129,7 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
   - Done when: the graph runs end to end with the fake provider in tests; the retry loop stops after 2;
     answers include citations to chunk ids; per-node traces are stored; ADR written.
 
-- [ ] **T20 [core] RAG evaluation** — Faithfulness, context relevance, citation correctness as eval types;
+- [x] **T20 [core] RAG evaluation** — Faithfulness, context relevance, citation correctness as eval types;
   ability to evaluate "no RAG vs RAG" on the same dataset.
   - Done when: the three RAG metrics are selectable eval types with stored results; a run can target
     "no RAG" or "RAG" on the same dataset and the two are comparable in the comparator.

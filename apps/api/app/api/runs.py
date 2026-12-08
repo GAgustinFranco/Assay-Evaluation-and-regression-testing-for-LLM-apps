@@ -31,12 +31,14 @@ from app.models import (
     HumanLabelValue,
     PreferenceChoice,
     Prompt,
+    RagCollection,
     ResultStatus,
     Role,
     Rubric,
     Run,
     RunResult,
     RunStatus,
+    RunTarget,
 )
 from app.providers.factory import default_judge_model, default_model
 from app.services import datasets as dataset_service
@@ -46,6 +48,7 @@ from app.services.checks import CheckList, CheckResult, CheckSpec, parse_checks
 from app.services.judge import ScoredCriterion
 from app.services.metrics import run_metric_values
 from app.services.queue import JobQueue
+from app.services.rag_eval import RagMetric, RagMetricResult
 from app.services.runs import RunConfigError, create_run, result_counts, transition
 from app.services.stats import DEFAULT_CONFIDENCE, compare, summarize
 
@@ -82,11 +85,29 @@ class RunCreate(BaseModel):
     judge_model: str | None = Field(
         default=None, max_length=200, description="Default: JUDGE_MODEL or the judge's default."
     )
+    target: RunTarget = Field(
+        default=RunTarget.LLM,
+        description="'llm' sends the prompt to the model alone (no RAG); 'rag' answers it with "
+        "the RAG pipeline over `rag_collection_id`.",
+    )
+    rag_collection_id: uuid.UUID | None = None
+    rag_k: int = Field(default=5, ge=1, le=20, description="Contexts given to the generator.")
+    rag_max_retries: int = Field(default=2, ge=0, le=2, description="Groundedness retries.")
+    rag_metrics: list[RagMetric] = Field(
+        default_factory=list, description="RAG eval types to score (RAG target only)."
+    )
 
     @model_validator(mode="after")
     def _judge_needs_rubric(self) -> "RunCreate":
-        if self.rubric_id is None and (self.rubric_version or self.judge_model):
-            raise ValueError("rubric_version and judge_model require rubric_id")
+        uses_judge = self.rubric_id is not None or self.target is RunTarget.RAG
+        if self.rubric_version and self.rubric_id is None:
+            raise ValueError("rubric_version requires rubric_id")
+        if self.judge_model and not uses_judge:
+            raise ValueError("judge_model requires rubric_id or target 'rag'")
+        if self.target is RunTarget.RAG and self.rag_collection_id is None:
+            raise ValueError("target 'rag' requires rag_collection_id")
+        if self.target is RunTarget.LLM and (self.rag_collection_id or self.rag_metrics):
+            raise ValueError("rag_collection_id and rag_metrics require target 'rag'")
         return self
 
 
@@ -108,6 +129,11 @@ class RunOut(BaseModel):
     rubric_version_id: uuid.UUID | None
     judge_provider: str | None
     judge_model: str | None
+    target: RunTarget = RunTarget.LLM
+    rag_collection_id: uuid.UUID | None = None
+    rag_k: int | None = None
+    rag_max_retries: int | None = None
+    rag_metrics: list[RagMetric] = []
     done_cases: int = 0
     failed_cases: int = 0
     error: str | None
@@ -146,6 +172,8 @@ class ResultOut(BaseModel):
     judge_criteria: list[ScoredCriterion] | None
     judge_attempts: int
     judge_error: str | None
+    rag_query_id: uuid.UUID | None = None
+    rag_metrics: list[RagMetricResult] | None = None
     created_at: datetime
 
 
@@ -207,6 +235,11 @@ async def create_and_enqueue(
         )
         if rubric_version is None:
             raise not_found("Rubric version")
+    rag_collection = None
+    if body.rag_collection_id is not None:
+        rag_collection = await session.get(RagCollection, body.rag_collection_id)
+        if rag_collection is None or rag_collection.project_id != project_id:
+            raise not_found("RAG collection")
 
     try:
         run, cases = await create_run(
@@ -224,6 +257,11 @@ async def create_and_enqueue(
             judge_provider=settings.judge_provider,
             judge_model=body.judge_model or default_judge_model(settings),
             repetitions=body.repetitions,
+            target=body.target,
+            rag_collection=rag_collection,
+            rag_k=body.rag_k,
+            rag_max_retries=body.rag_max_retries,
+            rag_metrics=body.rag_metrics,
         )
     except RunConfigError as exc:
         raise _unprocessable(str(exc)) from exc
@@ -366,8 +404,12 @@ class MetricComparisonOut(BaseModel):
 class RunComparisonOut(BaseModel):
     baseline_run_id: uuid.UUID
     candidate_run_id: uuid.UUID
+    baseline_target: RunTarget = RunTarget.LLM
+    candidate_target: RunTarget = RunTarget.LLM
     confidence: float = DEFAULT_CONFIDENCE
-    metrics: list[MetricComparisonOut]
+    metrics: list[MetricComparisonOut] = Field(
+        description="Metrics both runs have (RAG metrics only when both runs target RAG)."
+    )
 
 
 NOT_SIGNIFICANT = "difference not significant: the 95% confidence interval crosses 0"
@@ -426,7 +468,11 @@ async def compare_pair(session: AsyncSession, candidate: Run, baseline: Run) -> 
             )
         )
     return RunComparisonOut(
-        baseline_run_id=baseline.id, candidate_run_id=candidate.id, metrics=metrics
+        baseline_run_id=baseline.id,
+        candidate_run_id=candidate.id,
+        baseline_target=baseline.target,
+        candidate_target=candidate.target,
+        metrics=metrics,
     )
 
 

@@ -19,19 +19,29 @@ from app.models import (
     DatasetCase,
     DatasetVersion,
     PromptVersion,
+    RagCollection,
     ResultStatus,
     RubricVersion,
     Run,
     RunResult,
     RunStatus,
+    RunTarget,
 )
 from app.models.run import TERMINAL_STATUSES
 from app.observability.langfuse import trace_scope
-from app.providers.base import Provider, ProviderError
+from app.providers.base import Generation, Provider, ProviderError
 from app.services.checks import CheckSpec, all_passed, dump_checks, parse_checks, run_checks
 from app.services.datasets import cases_for
 from app.services.judge import JudgeError, judge_response
 from app.services.prompts import render
+from app.services.rag_eval import (
+    RagAnswer,
+    RagMetric,
+    RagRequest,
+    RagTarget,
+    RagTargetError,
+    score_rag_metrics,
+)
 from app.services.rubrics import parse_criteria
 
 # Case fields a prompt template may use. `expected_answer` is deliberately absent: showing the
@@ -81,16 +91,31 @@ async def create_run(
     judge_provider: str | None = None,
     judge_model: str | None = None,
     repetitions: int = 1,
+    target: RunTarget = RunTarget.LLM,
+    rag_collection: RagCollection | None = None,
+    rag_k: int = 5,
+    rag_max_retries: int = 2,
+    rag_metrics: Sequence[RagMetric] = (),
 ) -> tuple[Run, list[DatasetCase]]:
     """Add a queued run (not committed) and return it with the cases to enqueue.
 
-    Each case must be enqueued once per repetition (0..repetitions-1).
+    Each case must be enqueued once per repetition (0..repetitions-1). A RAG run (`target=rag`)
+    answers over `rag_collection` and needs a judge: the pipeline verifies groundedness with it
+    and it scores the selected `rag_metrics`.
     """
     if repetitions < 1:
         raise RunConfigError("repetitions must be at least 1")
-    if rubric_version is not None:
+    is_rag = target is RunTarget.RAG
+    if is_rag and rag_collection is None:
+        raise RunConfigError("a RAG run needs a collection")
+    if not is_rag and (rag_collection is not None or rag_metrics):
+        raise RunConfigError("a collection and RAG metrics require target 'rag'")
+    if is_rag and rag_collection is not None and rag_collection.dimensions is None:
+        raise RunConfigError("the RAG collection has no documents yet")
+    uses_judge = rubric_version is not None or is_rag
+    if uses_judge:
         if judge_provider is None or judge_model is None:
-            raise RunConfigError("a rubric needs a judge provider and model")
+            raise RunConfigError("a rubric or a RAG run needs a judge provider and model")
         # A model grading its own answers is biased towards them (self-preference bias).
         if (judge_provider, judge_model) == (provider, model):
             raise RunConfigError(
@@ -120,8 +145,14 @@ async def create_run(
         repetitions=repetitions,
         checks=dump_checks(checks),
         rubric_version_id=rubric_version.id if rubric_version else None,
-        judge_provider=judge_provider if rubric_version else None,
-        judge_model=judge_model if rubric_version else None,
+        judge_provider=judge_provider if uses_judge else None,
+        judge_model=judge_model if uses_judge else None,
+        target=target,
+        rag_collection_id=rag_collection.id if is_rag and rag_collection else None,
+        rag_k=rag_k if is_rag else None,
+        rag_max_retries=rag_max_retries if is_rag else None,
+        # dict.fromkeys drops duplicates and keeps the order (dicts are insertion-ordered).
+        rag_metrics=[str(m) for m in dict.fromkeys(rag_metrics)],
         created_by_id=user_id,
     )
     session.add(run)
@@ -234,6 +265,82 @@ async def _judge(
         result.judge_provider, result.judge_model = outcome.provider, outcome.model
 
 
+async def _score_rag(
+    get_provider: ProviderGetter,
+    run: Run,
+    case: DatasetCase,
+    result: RunResult,
+    answer: RagAnswer,
+    *,
+    final_attempt: bool,
+) -> None:
+    """Score the run's selected RAG metrics; like the rubric judge, failures are stored per
+    metric and never fail the result. Retryable provider errors re-queue the whole job."""
+    if not run.rag_metrics or run.judge_provider is None or run.judge_model is None:
+        return
+    metrics = [RagMetric(name) for name in run.rag_metrics]
+    try:
+        scored = await score_rag_metrics(
+            metrics,
+            get_provider(run.judge_provider, run.judge_model),
+            question=case.question,  # the user's question, without the template around it
+            answer=answer,
+        )
+    except ProviderError as exc:
+        if exc.retryable and not final_attempt:
+            raise
+        result.rag_metrics = [
+            {"metric": m.value, "score": None, "error": str(exc)} for m in metrics
+        ]
+    else:
+        result.rag_metrics = [item.model_dump(mode="json") for item in scored]
+
+
+async def _answer(
+    session: AsyncSession,
+    get_provider: ProviderGetter,
+    run: Run,
+    text: str,
+    rag_target: RagTarget | None,
+) -> tuple[Generation, RagAnswer | None]:
+    """The evaluated system's answer: the model alone ("no RAG"), or the RAG target.
+
+    For RAG, tokens, latency and cost are the pipeline's totals (rewrite, generate and its own
+    groundedness check included): that is what the RAG system costs per question.
+    """
+    llm = get_provider(run.provider, run.model)
+    if run.target is not RunTarget.RAG:
+        generation = await llm.generate(
+            text, temperature=run.temperature, max_tokens=run.max_tokens
+        )
+        return generation, None
+    if rag_target is None:
+        raise RagTargetError("this worker has no RAG target configured")
+    if run.rag_collection_id is None or run.judge_provider is None or run.judge_model is None:
+        raise RagTargetError("the run's RAG collection or judge is missing")
+    answer = await rag_target.answer(
+        session,
+        RagRequest(
+            collection_id=run.rag_collection_id,
+            question=text,
+            k=run.rag_k or 5,
+            max_retries=run.rag_max_retries if run.rag_max_retries is not None else 2,
+            llm=llm,
+            judge=get_provider(run.judge_provider, run.judge_model),
+        ),
+    )
+    generation = Generation(
+        text=answer.answer,
+        provider=answer.provider,
+        model=answer.model,
+        input_tokens=answer.input_tokens,
+        output_tokens=answer.output_tokens,
+        latency_ms=answer.latency_ms,
+        cost_usd=answer.cost_usd,
+    )
+    return generation, answer
+
+
 async def _generate(
     session: AsyncSession,
     get_provider: ProviderGetter,
@@ -243,13 +350,11 @@ async def _generate(
     text: str,
     *,
     final_attempt: bool,
+    rag_target: RagTarget | None = None,
 ) -> None:
-    """Fill `result` with the generation, its checks and its judge verdict (or the error)."""
+    """Fill `result` with the answer, its checks, judge verdict and RAG metrics (or the error)."""
     try:
-        provider = get_provider(run.provider, run.model)
-        generation = await provider.generate(
-            text, temperature=run.temperature, max_tokens=run.max_tokens
-        )
+        generation, rag = await _answer(session, get_provider, run, text, rag_target)
     except ProviderError as exc:
         if exc.retryable and not final_attempt:
             raise
@@ -270,6 +375,9 @@ async def _generate(
         result.checks = [outcome.model_dump() for outcome in outcomes]
         result.checks_passed = all_passed(outcomes)
         await _judge(session, get_provider, run, case, result, final_attempt=final_attempt)
+        if rag is not None:
+            result.rag_query_id = rag.query_id
+            await _score_rag(get_provider, run, case, result, rag, final_attempt=final_attempt)
 
 
 async def execute_case(
@@ -281,8 +389,12 @@ async def execute_case(
     *,
     attempt: int = 1,
     final_attempt: bool = True,
+    rag_target: RagTarget | None = None,
 ) -> JobOutcome:
     """Generate and store the result of one case. Safe to call any number of times.
+
+    RAG runs answer through `rag_target` (injected by the worker, so this module never imports
+    the LangGraph pipeline: see ADR 0002).
 
     A retryable `ProviderError` (rate limit, 5xx) is re-raised unless this is the final attempt,
     so the queue can retry later; any other error is stored as a failed result.
@@ -321,7 +433,14 @@ async def execute_case(
         metadata = {"run_id": str(run_id), "case_id": str(case_id), "repetition": str(repetition)}
         with trace_scope("run-case", key=key, metadata=metadata):
             await _generate(
-                session, get_provider, run, case, result, text, final_attempt=final_attempt
+                session,
+                get_provider,
+                run,
+                case,
+                result,
+                text,
+                final_attempt=final_attempt,
+                rag_target=rag_target,
             )
 
         session.add(result)

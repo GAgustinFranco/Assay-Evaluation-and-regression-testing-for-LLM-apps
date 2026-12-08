@@ -38,6 +38,13 @@ class RunStatus(enum.StrEnum):
 TERMINAL_STATUSES = frozenset({RunStatus.COMPLETED, RunStatus.FAILED, RunStatus.CANCELLED})
 
 
+class RunTarget(enum.StrEnum):
+    """What a run evaluates: the prompt sent straight to the model, or the RAG pipeline (T20)."""
+
+    LLM = "llm"  # "no RAG": the rendered prompt goes to the model as-is
+    RAG = "rag"  # the rendered prompt is the question for the RAG pipeline over a collection
+
+
 class ResultStatus(enum.StrEnum):
     COMPLETED = "completed"
     FAILED = "failed"
@@ -81,6 +88,17 @@ class Run(Base):
     rubric_version_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("rubric_versions.id"))
     judge_provider: Mapped[str | None] = mapped_column(String(32))
     judge_model: Mapped[str | None] = mapped_column(String(200))
+    # Target (T20): "llm" or "rag". RAG runs answer over a collection with top-k contexts, the
+    # pipeline's retry cap, and may score the RAG metrics selected in `rag_metrics`.
+    target: Mapped[RunTarget] = mapped_column(
+        _enum_column(RunTarget, "run_target"), default=RunTarget.LLM, server_default="llm"
+    )
+    rag_collection_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("rag_collections.id", ondelete="SET NULL")
+    )
+    rag_k: Mapped[int | None] = mapped_column(Integer)
+    rag_max_retries: Mapped[int | None] = mapped_column(Integer)
+    rag_metrics: Mapped[list[str]] = mapped_column(JSON, default=list)
     error: Mapped[str | None] = mapped_column(Text)
     # Branch/ref that triggered a CI run (e.g. "main"); lets the regression gate find baselines.
     git_ref: Mapped[str | None] = mapped_column(String(200), index=True)
@@ -126,4 +144,10 @@ class RunResult(Base):
     judge_criteria: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON)
     judge_attempts: Mapped[int] = mapped_column(Integer, default=0)  # 2 = needed a repair retry
     judge_error: Mapped[str | None] = mapped_column(Text)
+    # RAG target only: the stored pipeline answer (with its per-node trace) and one
+    # {metric, score, reason, error} per selected RAG metric.
+    rag_query_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("rag_queries.id", ondelete="SET NULL")
+    )
+    rag_metrics: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
