@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.api.agent import router as agent_router
 from app.api.auth import router as auth_router
 from app.api.ci import router as ci_router
 from app.api.datasets import router as datasets_router
@@ -58,6 +59,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(ci_router)
     app.include_router(rag_router)
     app.include_router(playground_router)
+    app.include_router(agent_router)
     return app
 
 

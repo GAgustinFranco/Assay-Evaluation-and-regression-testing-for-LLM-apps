@@ -47,3 +47,11 @@ and injects it into `execute_case`. The guard test now forbids `app/services/*` 
 anything under `app.rag`, and the worker from importing LangGraph/LangChain or the pipeline
 module directly (it may import the adapter). Tests inject a fake target, so the engine's tests
 stay independent of LangGraph.
+
+## Amendment (T23): tool-using agent
+
+`app/agent/` holds the second LangGraph flow: plan -> (approve) -> act, where `approve` uses
+`interrupt()` so sensitive tools wait for a human decision. Its planner calls our provider layer.
+Same boundary as RAG: `app/services/agent_eval.py` defines an `AgentTarget` protocol and a plain
+`AgentTrace`; `app/agent/target.py` adapts the graph; the guard test also forbids services from
+importing `app.agent`.
