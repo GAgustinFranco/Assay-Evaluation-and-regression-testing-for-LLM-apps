@@ -182,3 +182,10 @@ interview question with a short answer.
 - Metrics: exact tool-sequence match (accuracy + bootstrap CI over cases), multiset precision/recall, steps vs budget.
 - Trade-off: in-memory checkpointer (simple, offline) loses paused sessions on restart; a Postgres saver would persist them.
 - Q: How do you eval an agent that waits for humans? A: a fixed approval policy answers interrupts; count them to prove gating.
+
+## T24 — Case study
+- Concepts: a fictional knowledge base makes "RAG vs no RAG" a controlled experiment; paired bootstrap CIs per comparison;
+  judge calibration (agreement, Cohen's kappa) per rubric version from blind human labels; findings generated from numbers.
+- Resumable in-process runner: `execute_case` is idempotent, so a re-run only executes missing (case, repetition) pairs.
+- Trade-off: a static JSON report (simple, public, deployable) instead of a live endpoint, at the cost of re-exporting.
+- Q: How do you keep a case study honest? A: CIs + "significant only if the CI excludes 0", calibrated judge, stated limits.

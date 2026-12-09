@@ -13,7 +13,6 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased
 
 from app.api.deps import (
     CurrentUser,
@@ -22,15 +21,9 @@ from app.api.deps import (
     not_found,
     require_project_role,
 )
-from app.models import HumanLabel, HumanLabelValue, Role, Rubric, RubricVersion, RunResult
-from app.services.calibration import (
-    CLASSES,
-    PARTIAL_HIGH,
-    PARTIAL_LOW,
-    Pair,
-    agreement,
-    judge_class,
-)
+from app.models import HumanLabelValue, Role, Rubric, RubricVersion
+from app.services.calibration import CLASSES, PARTIAL_HIGH, PARTIAL_LOW, agreement
+from app.services.labels import calibration_pairs
 from app.services.rubrics import (
     DEFAULT_CRITERIA,
     CriteriaList,
@@ -220,44 +213,7 @@ async def calibration(
             .order_by(RubricVersion.version.desc())
         )
     )
-    version_ids = [version.id for version in versions]
-    judge_pairs: dict[uuid.UUID, list[Pair]] = {vid: [] for vid in version_ids}
-    retest_pairs: dict[uuid.UUID, list[Pair]] = {vid: [] for vid in version_ids}
-
-    judged = await session.execute(
-        select(RunResult.rubric_version_id, HumanLabel.label, RunResult.judge_score)
-        .join(RunResult, RunResult.id == HumanLabel.result_id)
-        .where(
-            HumanLabel.project_id == access.project.id,
-            HumanLabel.is_retest.is_(False),
-            RunResult.rubric_version_id.in_(version_ids),
-            RunResult.judge_score.is_not(None),
-        )
-    )
-    for version_id, human, score in judged:
-        if version_id is not None and score is not None:  # filtered above; narrows the types
-            judge_pairs[version_id].append((human, judge_class(score)))
-
-    # A self-join: each retest label next to the same person's first label for that result.
-    first, second = aliased(HumanLabel), aliased(HumanLabel)
-    retested = await session.execute(
-        select(RunResult.rubric_version_id, first.label, second.label)
-        .join(
-            second,
-            (second.result_id == first.result_id)
-            & (second.labeller_id == first.labeller_id)
-            & second.is_retest.is_(True),
-        )
-        .join(RunResult, RunResult.id == first.result_id)
-        .where(
-            first.project_id == access.project.id,
-            first.is_retest.is_(False),
-            RunResult.rubric_version_id.in_(version_ids),
-        )
-    )
-    for version_id, before, after in retested:
-        if version_id is not None:
-            retest_pairs[version_id].append((before, after))
+    pairs = await calibration_pairs(session, access.project.id, [v.id for v in versions])
 
     return CalibrationOut(
         rubric_id=rubric.id,
@@ -268,8 +224,8 @@ async def calibration(
                 rubric_version_id=version.id,
                 version=version.version,
                 created_at=version.created_at,
-                judge_vs_human=AgreementOut(**asdict(agreement(judge_pairs[version.id]))),
-                retest=AgreementOut(**asdict(agreement(retest_pairs[version.id]))),
+                judge_vs_human=AgreementOut(**asdict(agreement(pairs[version.id].judge_vs_human))),
+                retest=AgreementOut(**asdict(agreement(pairs[version.id].retest))),
             )
             for version in versions
         ],
