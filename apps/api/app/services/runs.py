@@ -202,7 +202,7 @@ def expected_results(run: Run) -> int:
     return run.total_cases * run.repetitions
 
 
-async def _finish_if_done(session: AsyncSession, run: Run) -> None:
+async def finish_if_done(session: AsyncSession, run: Run) -> None:
     done, failed = await result_counts(session, run.id)
     if done < expected_results(run):
         return
@@ -449,5 +449,5 @@ async def execute_case(
         except IntegrityError:  # a concurrent copy of this job stored it first
             await session.rollback()
             return JobOutcome.DUPLICATE
-        await _finish_if_done(session, run)
+        await finish_if_done(session, run)
         return JobOutcome.STORED

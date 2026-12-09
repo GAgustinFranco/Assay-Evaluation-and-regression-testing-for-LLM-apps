@@ -150,7 +150,7 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
 
 ## Results and release
 
-- [ ] **T24 [core] Case study** — Seed data, real runs comparing 2 models x 2 prompts, no-RAG vs RAG, ~100 cases,
+- [x] **T24 [core] Case study** — Seed data, real runs comparing 2 models x 2 prompts, no-RAG vs RAG, ~100 cases,
   judge calibration table (agreement per rubric version), a /case-study page with honest findings and limitations.
   - Done when: seed script loads ~100 cases; results from real free-tier/local runs are stored; the
     /case-study page shows comparisons with CIs, calibration table, findings and limitations.

@@ -474,3 +474,54 @@ kbd {
   min-height: 8rem;
   word-break: break-word;
 }
+
+/* Public case-study page (/case-study) */
+.case-study {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.notice {
+  border-color: var(--accent);
+}
+
+/* Forest-plot row: 95% CI as a bar, mean as a dot, 0 as a dashed reference line. */
+.interval {
+  position: relative;
+  display: inline-block;
+  width: 160px;
+  height: 16px;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--border);
+}
+
+.interval-zero {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed var(--muted);
+}
+
+.interval-range {
+  position: absolute;
+  top: 7px;
+  height: 2px;
+  background: var(--accent);
+  border-radius: 1px;
+}
+
+.interval-point {
+  position: absolute;
+  top: 4px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface);
+}

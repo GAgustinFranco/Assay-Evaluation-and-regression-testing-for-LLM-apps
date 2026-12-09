@@ -1127,6 +1127,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/agent/tools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Tools */
+        get: operations["list_tools_projects__project_id__agent_tools_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/agent/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Session */
+        post: operations["start_session_projects__project_id__agent_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/agent/sessions/{thread_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide */
+        post: operations["decide_projects__project_id__agent_sessions__thread_id__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/agent/eval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Agent Eval */
+        post: operations["run_agent_eval_projects__project_id__agent_eval_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1254,20 +1322,6 @@ export interface components {
              */
             versions: components["schemas"]["VersionCalibration"][];
         };
-        /**
-         * CaseIn
-         * @description One evaluation case. `key` is optional; by default it is derived from the question.
-         */
-        CaseIn: {
-            /** Key */
-            key?: string | null;
-            /** Question */
-            question: string;
-            /** Expected Answer */
-            expected_answer: string;
-            /** Category */
-            category: string;
-        };
         /** CaseOut */
         CaseOut: {
             /** Key */
@@ -1296,6 +1350,41 @@ export interface components {
                     [key: string]: number;
                 };
             };
+        };
+        /** CaseResultOut */
+        CaseResultOut: {
+            /** Case Index */
+            case_index: number;
+            /** Repetition */
+            repetition: number;
+            /** Task */
+            task: string;
+            /** Expected Tools */
+            expected_tools: string[];
+            /** Called Tools */
+            called_tools: string[];
+            /** Tool Choice Correct */
+            tool_choice_correct: boolean;
+            /** Tool Precision */
+            tool_precision: number;
+            /** Tool Recall */
+            tool_recall: number;
+            /** Steps */
+            steps: number;
+            /** Step Budget */
+            step_budget: number;
+            /** Within Budget */
+            within_budget: boolean;
+            /** Approvals Requested */
+            approvals_requested: number;
+            /** Ungated Sensitive Calls */
+            ungated_sensitive_calls: number;
+            /** Status */
+            status: string;
+            /** Answer */
+            answer: string;
+            /** Error */
+            error: string | null;
         };
         /** CheckResult */
         CheckResult: {
@@ -1586,7 +1675,7 @@ export interface components {
              * Cases
              * @default []
              */
-            cases: components["schemas"]["CaseIn"][];
+            cases: components["schemas"]["app__services__datasets__CaseIn"][];
             /**
              * Checks
              * @description Default deterministic checks for runs.
@@ -1630,6 +1719,11 @@ export interface components {
             description?: string | null;
             /** Checks */
             checks?: (components["schemas"]["JsonCheck"] | components["schemas"]["ContainsCheck"] | components["schemas"]["NotContainsCheck"] | components["schemas"]["LengthCheck"] | components["schemas"]["RegexCheck"])[] | null;
+        };
+        /** Decision */
+        Decision: {
+            /** Approved */
+            approved: boolean;
         };
         /** DiffOut */
         DiffOut: {
@@ -1680,6 +1774,74 @@ export interface components {
          * @enum {string}
          */
         EvalMode: "vector" | "fulltext" | "hybrid" | "hybrid_rerank";
+        /** EvalReportOut */
+        EvalReportOut: {
+            /** Provider */
+            provider: string;
+            /** Model */
+            model: string;
+            /**
+             * Approval
+             * @enum {string}
+             */
+            approval: "approve" | "reject";
+            /** Cases */
+            cases: number;
+            /** Repetitions */
+            repetitions: number;
+            /** Tool Choice Accuracy */
+            tool_choice_accuracy: number;
+            /** Tool Choice Ci */
+            tool_choice_ci: [
+                number,
+                number
+            ];
+            /** Tool Precision */
+            tool_precision: number;
+            /** Tool Recall */
+            tool_recall: number;
+            /** Steps Mean */
+            steps_mean: number;
+            /** Steps Median */
+            steps_median: number;
+            /** Steps Max */
+            steps_max: number;
+            /** Within Budget Rate */
+            within_budget_rate: number;
+            /** Approvals Requested */
+            approvals_requested: number;
+            /** Ungated Sensitive Calls */
+            ungated_sensitive_calls: number;
+            /** Failures */
+            failures: number;
+            /** Results */
+            results: components["schemas"]["CaseResultOut"][];
+        };
+        /** EvalRequest */
+        EvalRequest: {
+            /** Provider */
+            provider?: ("ollama" | "gemini" | "groq" | "fake") | null;
+            /** Model */
+            model?: string | null;
+            /** Cases */
+            cases?: components["schemas"]["app__api__agent__CaseIn"][] | null;
+            /**
+             * Approval
+             * @default approve
+             * @enum {string}
+             */
+            approval: "approve" | "reject";
+            /**
+             * Repetitions
+             * @default 1
+             */
+            repetitions: number;
+            /**
+             * Max Steps
+             * @default 8
+             */
+            max_steps: number;
+        };
         /** EvaluateOut */
         EvaluateOut: {
             /** Ks */
@@ -1993,6 +2155,15 @@ export interface components {
             /** Name */
             name: string;
             role: components["schemas"]["Role"];
+        };
+        /** PendingOut */
+        PendingOut: {
+            /** Tool */
+            tool: string;
+            /** Args */
+            args: {
+                [key: string]: unknown;
+            };
         };
         /** PlaygroundRequest */
         PlaygroundRequest: {
@@ -2655,12 +2826,74 @@ export interface components {
              */
             candidates: number;
         };
+        /** SessionCreate */
+        SessionCreate: {
+            /** Provider */
+            provider?: ("ollama" | "gemini" | "groq" | "fake") | null;
+            /** Model */
+            model?: string | null;
+            /** Task */
+            task: string;
+            /**
+             * Max Steps
+             * @default 8
+             */
+            max_steps: number;
+        };
+        /** SessionOut */
+        SessionOut: {
+            /** Thread Id */
+            thread_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "awaiting_approval" | "completed" | "max_steps" | "failed";
+            /** Task */
+            task: string;
+            /** Answer */
+            answer: string;
+            /** Error */
+            error: string | null;
+            pending: components["schemas"]["PendingOut"] | null;
+            /** History */
+            history: components["schemas"]["StepOut"][];
+            /** Steps */
+            steps: number;
+            /** Max Steps */
+            max_steps: number;
+            /** Provider */
+            provider: string;
+            /** Model */
+            model: string;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Cost Usd */
+            cost_usd: number;
+        };
         /**
          * Split
          * @description `dev` cases may be used to tune prompts; `holdout` cases are only for final evaluation.
          * @enum {string}
          */
         Split: "dev" | "holdout";
+        /** StepOut */
+        StepOut: {
+            /** Tool */
+            tool: string;
+            /** Args */
+            args: {
+                [key: string]: unknown;
+            };
+            /** Sensitive */
+            sensitive: boolean;
+            /** Approved */
+            approved: boolean | null;
+            /** Observation */
+            observation: string;
+        };
         /** TokenResponse */
         TokenResponse: {
             /** Access Token */
@@ -2674,6 +2907,19 @@ export interface components {
             token_type: string;
             /** Expires In */
             expires_in: number;
+        };
+        /** ToolOut */
+        ToolOut: {
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /** Args */
+            args: {
+                [key: string]: string;
+            };
+            /** Sensitive */
+            sensitive: boolean;
         };
         /** TraceStepOut */
         TraceStepOut: {
@@ -2774,10 +3020,19 @@ export interface components {
          * @enum {string}
          */
         VersionMode: "replace" | "merge";
+        /** CaseIn */
+        app__api__agent__CaseIn: {
+            /** Task */
+            task: string;
+            /** Expected Tools */
+            expected_tools: string[];
+            /** Max Steps */
+            max_steps?: number | null;
+        };
         /** VersionCreate */
         app__api__datasets__VersionCreate: {
             /** Cases */
-            cases: components["schemas"]["CaseIn"][];
+            cases: components["schemas"]["app__services__datasets__CaseIn"][];
             /** @default replace */
             mode: components["schemas"]["VersionMode"];
             /**
@@ -2887,6 +3142,20 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * CaseIn
+         * @description One evaluation case. `key` is optional; by default it is derived from the question.
+         */
+        app__services__datasets__CaseIn: {
+            /** Key */
+            key?: string | null;
+            /** Question */
+            question: string;
+            /** Expected Answer */
+            expected_answer: string;
+            /** Category */
+            category: string;
         };
     };
     responses: never;
@@ -5366,6 +5635,143 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_tools_projects__project_id__agent_tools_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_session_projects__project_id__agent_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_projects__project_id__agent_sessions__thread_id__decision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Decision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_agent_eval_projects__project_id__agent_eval_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvalRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalReportOut"];
                 };
             };
             /** @description Validation Error */
