@@ -1,7 +1,7 @@
 """The provider contract: one protocol, two result types and the provider errors."""
 
 import math
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -31,6 +31,11 @@ class Embeddings:
     cost_usd: float
 
 
+# What `Provider.stream` yields: text deltas (`str`) as they arrive, then exactly one final
+# `Generation` with the full text, token counts, latency and cost (same accounting as generate).
+type StreamEvent = str | Generation
+
+
 class Provider(Protocol):
     """Anything with these members is a provider (structural typing: no base class needed)."""
 
@@ -48,6 +53,17 @@ class Provider(Protocol):
         temperature: float = 0.0,
         max_tokens: int | None = None,
     ) -> Generation: ...
+
+    # Declared with plain `def`: calling an `async def` that contains `yield` (an async generator)
+    # returns an AsyncIterator right away, without awaiting.
+    def stream(
+        self,
+        prompt: str,
+        *,
+        system: str | None = None,
+        temperature: float = 0.0,
+        max_tokens: int | None = None,
+    ) -> AsyncIterator[StreamEvent]: ...
 
     async def embed(self, texts: Sequence[str]) -> Embeddings: ...
 

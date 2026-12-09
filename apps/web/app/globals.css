@@ -468,3 +468,9 @@ kbd {
 .matrix .matrix-diagonal {
   background: color-mix(in srgb, var(--success) calc(var(--share, 0) * 45%), var(--surface));
 }
+
+/* Playground */
+.playground-output {
+  min-height: 8rem;
+  word-break: break-word;
+}

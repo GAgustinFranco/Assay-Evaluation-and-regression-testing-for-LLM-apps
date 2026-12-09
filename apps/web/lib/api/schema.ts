@@ -763,6 +763,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ci/datasets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Ci Datasets */
+        get: operations["list_ci_datasets_ci_datasets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ci/prompts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Ci Prompts */
+        get: operations["list_ci_prompts_ci_prompts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ci/runs": {
         parameters: {
             query?: never;
@@ -792,6 +826,40 @@ export interface paths {
         };
         /** Get Ci Run */
         get: operations["get_ci_run_ci_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ci/runs/{run_id}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Ci Results */
+        get: operations["list_ci_results_ci_runs__run_id__results_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ci/runs/{run_id}/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ci Run Metrics */
+        get: operations["ci_run_metrics_ci_runs__run_id__metrics_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -837,6 +905,222 @@ export interface paths {
         get: operations["compare_ci_runs_ci_runs__run_id__compare__baseline_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/rag/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Collections */
+        get: operations["list_collections_projects__project_id__rag_collections_get"];
+        put?: never;
+        /**
+         * Create Collection
+         * @description The collection pins the embedding model configured now (EMBEDDING_PROVIDER).
+         */
+        post: operations["create_collection_projects__project_id__rag_collections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/rag/collections/{collection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Collection */
+        get: operations["get_collection_projects__project_id__rag_collections__collection_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/rag/collections/{collection_id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Documents */
+        get: operations["list_documents_projects__project_id__rag_collections__collection_id__documents_get"];
+        put?: never;
+        /**
+         * Add Document
+         * @description Chunk and embed a text document (JSON body).
+         */
+        post: operations["add_document_projects__project_id__rag_collections__collection_id__documents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/rag/collections/{collection_id}/documents/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Document
+         * @description Upload a UTF-8 text or Markdown file as the raw request body.
+         */
+        post: operations["upload_document_projects__project_id__rag_collections__collection_id__documents_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/rag/collections/{collection_id}/documents/{document_id}/chunks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Chunks */
+        get: operations["list_chunks_projects__project_id__rag_collections__collection_id__documents__document_id__chunks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/rag/collections/{collection_id}/documents/{document_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Document
+         * @description Delete a document; its chunks go with it (ON DELETE CASCADE).
+         */
+        delete: operations["delete_document_projects__project_id__rag_collections__collection_id__documents__document_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/rag/collections/{collection_id}/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search
+         * @description Vector and/or full-text retrieval, fused with RRF, optionally reranked by a cross-encoder.
+         */
+        post: operations["search_projects__project_id__rag_collections__collection_id__search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/rag/collections/{collection_id}/evaluate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Evaluate
+         * @description Document-level recall@k and MRR of every retrieval mode on a labeled query set.
+         */
+        post: operations["evaluate_projects__project_id__rag_collections__collection_id__evaluate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/rag/collections/{collection_id}/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask
+         * @description Answer a question with the LangGraph pipeline; the answer and per-node trace are stored.
+         *
+         *     rewrite -> retrieve -> rerank -> generate (citing chunk ids) -> verify groundedness, retrying
+         *     from rewrite while the answer is not grounded, at most `max_retries` (<= 2) times.
+         */
+        post: operations["ask_projects__project_id__rag_collections__collection_id__ask_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/rag/collections/{collection_id}/queries/{query_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Query
+         * @description A stored pipeline answer with its per-node trace.
+         */
+        get: operations["get_query_projects__project_id__rag_collections__collection_id__queries__query_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/playground/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stream Playground */
+        post: operations["stream_playground_projects__project_id__playground_stream_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -928,6 +1212,28 @@ export interface components {
             /** Revoked At */
             revoked_at: string | null;
         };
+        /** AskRequest */
+        AskRequest: {
+            /** Question */
+            question: string;
+            /**
+             * K
+             * @description Sources shown to the generator.
+             * @default 5
+             */
+            k: number;
+            /**
+             * Candidates
+             * @description First-stage results per list.
+             * @default 30
+             */
+            candidates: number;
+            /**
+             * Max Retries
+             * @default 2
+             */
+            max_retries: number;
+        };
         /** CalibrationOut */
         CalibrationOut: {
             /**
@@ -976,6 +1282,21 @@ export interface components {
             category: string;
             split: components["schemas"]["Split"];
         };
+        /** CaseResult */
+        CaseResult: {
+            /** Query */
+            query: string;
+            /** Retrieved Document Ids */
+            retrieved_document_ids: {
+                [key: string]: string[];
+            };
+            /** Recall At K */
+            recall_at_k: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+        };
         /** CheckResult */
         CheckResult: {
             /** Name */
@@ -987,6 +1308,32 @@ export interface components {
             /** Details */
             details: string;
         };
+        /** ChunkOut */
+        ChunkOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Position */
+            position: number;
+            /** Content */
+            content: string;
+            /** Start Char */
+            start_char: number;
+            /** End Char */
+            end_char: number;
+        };
+        /**
+         * ChunkingStrategy
+         * @enum {string}
+         */
+        ChunkingStrategy: "fixed" | "recursive";
         /** CiRunCreate */
         CiRunCreate: {
             /**
@@ -1048,6 +1395,30 @@ export interface components {
              */
             judge_model?: string | null;
             /**
+             * @description 'llm' sends the prompt to the model alone (no RAG); 'rag' answers it with the RAG pipeline over `rag_collection_id`.
+             * @default llm
+             */
+            target: components["schemas"]["RunTarget"];
+            /** Rag Collection Id */
+            rag_collection_id?: string | null;
+            /**
+             * Rag K
+             * @description Contexts given to the generator.
+             * @default 5
+             */
+            rag_k: number;
+            /**
+             * Rag Max Retries
+             * @description Groundedness retries.
+             * @default 2
+             */
+            rag_max_retries: number;
+            /**
+             * Rag Metrics
+             * @description RAG eval types to score (RAG target only).
+             */
+            rag_metrics?: components["schemas"]["RagMetric"][];
+            /**
              * Git Ref
              * @description Branch that triggered the run, e.g. 'main'.
              */
@@ -1067,6 +1438,82 @@ export interface components {
             organization_id: string;
             /** Project Name */
             project_name: string;
+        };
+        /** CitationOut */
+        CitationOut: {
+            /** Marker */
+            marker: string;
+            /**
+             * Chunk Id
+             * Format: uuid
+             */
+            chunk_id: string;
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Start Char */
+            start_char: number;
+            /** End Char */
+            end_char: number;
+        };
+        /** CollectionCreate */
+        CollectionCreate: {
+            /** Name */
+            name: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** @default recursive */
+            chunking: components["schemas"]["ChunkingStrategy"];
+            /**
+             * Chunk Size
+             * @description Characters per chunk.
+             * @default 800
+             */
+            chunk_size: number;
+            /**
+             * Chunk Overlap
+             * @description Only used by the fixed strategy.
+             * @default 0
+             */
+            chunk_overlap: number;
+        };
+        /** CollectionOut */
+        CollectionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            chunking: components["schemas"]["ChunkingStrategy"];
+            /** Chunk Size */
+            chunk_size: number;
+            /** Chunk Overlap */
+            chunk_overlap: number;
+            /** Embedding Provider */
+            embedding_provider: string;
+            /** Embedding Model */
+            embedding_model: string;
+            /** Dimensions */
+            dimensions: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** ContainsCheck */
         ContainsCheck: {
@@ -1197,6 +1644,73 @@ export interface components {
             /** Removed Variables */
             removed_variables: string[];
         };
+        /** DocumentCreate */
+        DocumentCreate: {
+            /** Title */
+            title: string;
+            /** Content */
+            content: string;
+        };
+        /** DocumentOut */
+        DocumentOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Collection Id
+             * Format: uuid
+             */
+            collection_id: string;
+            /** Title */
+            title: string;
+            /** Content Sha256 */
+            content_sha256: string;
+            /** Chunk Count */
+            chunk_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * EvalMode
+         * @enum {string}
+         */
+        EvalMode: "vector" | "fulltext" | "hybrid" | "hybrid_rerank";
+        /** EvaluateOut */
+        EvaluateOut: {
+            /** Ks */
+            ks: number[];
+            /** Modes */
+            modes: {
+                [key: string]: components["schemas"]["ModeMetrics"];
+            };
+            /** Cases */
+            cases: components["schemas"]["CaseResult"][];
+        };
+        /** EvaluateRequest */
+        EvaluateRequest: {
+            /** Cases */
+            cases: components["schemas"]["LabeledQuery"][];
+            /**
+             * Ks
+             * @default [
+             *       1,
+             *       3,
+             *       5,
+             *       10
+             *     ]
+             */
+            ks: number[];
+            /**
+             * Candidates
+             * @default 30
+             */
+            candidates: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1292,6 +1806,13 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** LabeledQuery */
+        LabeledQuery: {
+            /** Query */
+            query: string;
+            /** Relevant Document Ids */
+            relevant_document_ids: string[];
         };
         /**
          * LengthCheck
@@ -1428,6 +1949,15 @@ export interface components {
             /** Ci High */
             ci_high: number;
         };
+        /** ModeMetrics */
+        ModeMetrics: {
+            /** Recall At K */
+            recall_at_k: {
+                [key: string]: number;
+            };
+            /** Mrr */
+            mrr: number;
+        };
         /** NotContainsCheck */
         NotContainsCheck: {
             /**
@@ -1463,6 +1993,32 @@ export interface components {
             /** Name */
             name: string;
             role: components["schemas"]["Role"];
+        };
+        /** PlaygroundRequest */
+        PlaygroundRequest: {
+            /** Prompt Id */
+            prompt_id?: string | null;
+            /** Prompt Version */
+            prompt_version?: number | null;
+            /** Template */
+            template?: string | null;
+            /** Variables */
+            variables?: {
+                [key: string]: string;
+            };
+            /** System */
+            system?: string | null;
+            /** Provider */
+            provider?: ("ollama" | "gemini" | "groq" | "fake") | null;
+            /** Model */
+            model?: string | null;
+            /**
+             * Temperature
+             * @default 0
+             */
+            temperature: number;
+            /** Max Tokens */
+            max_tokens?: number | null;
         };
         /**
          * PreferenceChoice
@@ -1560,6 +2116,79 @@ export interface components {
             name?: string | null;
             /** Description */
             description?: string | null;
+        };
+        /**
+         * RagMetric
+         * @enum {string}
+         */
+        RagMetric: "faithfulness" | "context_relevance" | "citation_correctness";
+        /** RagMetricResult */
+        RagMetricResult: {
+            metric: components["schemas"]["RagMetric"];
+            /** Score */
+            score?: number | null;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /** Error */
+            error?: string | null;
+            /**
+             * Attempts
+             * @default 0
+             */
+            attempts: number;
+        };
+        /** RagQueryOut */
+        RagQueryOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Collection Id
+             * Format: uuid
+             */
+            collection_id: string;
+            /** Question */
+            question: string;
+            /** Search Query */
+            search_query: string;
+            /** Answer */
+            answer: string;
+            /** Citations */
+            citations: components["schemas"]["CitationOut"][];
+            /** Grounded */
+            grounded: boolean;
+            /** Verdict Reason */
+            verdict_reason: string;
+            /** Attempts */
+            attempts: number;
+            /** Llm Provider */
+            llm_provider: string;
+            /** Llm Model */
+            llm_model: string;
+            /** Judge Provider */
+            judge_provider: string;
+            /** Judge Model */
+            judge_model: string;
+            /** Latency Ms */
+            latency_ms: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Cost Usd */
+            cost_usd: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Steps */
+            steps: components["schemas"]["TraceStepOut"][];
         };
         /** RefreshRequest */
         RefreshRequest: {
@@ -1687,6 +2316,10 @@ export interface components {
             judge_attempts: number;
             /** Judge Error */
             judge_error: string | null;
+            /** Rag Query Id */
+            rag_query_id?: string | null;
+            /** Rag Metrics */
+            rag_metrics?: components["schemas"]["RagMetricResult"][] | null;
             /**
              * Created At
              * Format: date-time
@@ -1755,12 +2388,19 @@ export interface components {
              * Format: uuid
              */
             candidate_run_id: string;
+            /** @default llm */
+            baseline_target: components["schemas"]["RunTarget"];
+            /** @default llm */
+            candidate_target: components["schemas"]["RunTarget"];
             /**
              * Confidence
              * @default 0.95
              */
             confidence: number;
-            /** Metrics */
+            /**
+             * Metrics
+             * @description Metrics both runs have (RAG metrics only when both runs target RAG).
+             */
             metrics: components["schemas"]["MetricComparisonOut"][];
         };
         /** RunCreate */
@@ -1823,6 +2463,30 @@ export interface components {
              * @description Default: JUDGE_MODEL or the judge's default.
              */
             judge_model?: string | null;
+            /**
+             * @description 'llm' sends the prompt to the model alone (no RAG); 'rag' answers it with the RAG pipeline over `rag_collection_id`.
+             * @default llm
+             */
+            target: components["schemas"]["RunTarget"];
+            /** Rag Collection Id */
+            rag_collection_id?: string | null;
+            /**
+             * Rag K
+             * @description Contexts given to the generator.
+             * @default 5
+             */
+            rag_k: number;
+            /**
+             * Rag Max Retries
+             * @description Groundedness retries.
+             * @default 2
+             */
+            rag_max_retries: number;
+            /**
+             * Rag Metrics
+             * @description RAG eval types to score (RAG target only).
+             */
+            rag_metrics?: components["schemas"]["RagMetric"][];
         };
         /** RunMetricsOut */
         RunMetricsOut: {
@@ -1887,6 +2551,19 @@ export interface components {
             judge_provider: string | null;
             /** Judge Model */
             judge_model: string | null;
+            /** @default llm */
+            target: components["schemas"]["RunTarget"];
+            /** Rag Collection Id */
+            rag_collection_id?: string | null;
+            /** Rag K */
+            rag_k?: number | null;
+            /** Rag Max Retries */
+            rag_max_retries?: number | null;
+            /**
+             * Rag Metrics
+             * @default []
+             */
+            rag_metrics: components["schemas"]["RagMetric"][];
             /**
              * Done Cases
              * @default 0
@@ -1916,6 +2593,12 @@ export interface components {
          * @enum {string}
          */
         RunStatus: "queued" | "running" | "completed" | "failed" | "cancelled";
+        /**
+         * RunTarget
+         * @description What a run evaluates: the prompt sent straight to the model, or the RAG pipeline (T20).
+         * @enum {string}
+         */
+        RunTarget: "llm" | "rag";
         /** ScoredCriterion */
         ScoredCriterion: {
             /** Criterion */
@@ -1926,6 +2609,51 @@ export interface components {
             score: number;
             /** Justification */
             justification: string;
+        };
+        /** SearchHit */
+        SearchHit: {
+            chunk: components["schemas"]["ChunkOut"];
+            /** Document Title */
+            document_title: string;
+            /**
+             * Score
+             * @description Rerank score if reranked, else the fused RRF score.
+             */
+            score: number;
+            /** Vector Rank */
+            vector_rank: number | null;
+            /** Fulltext Rank */
+            fulltext_rank: number | null;
+            /** Rerank Score */
+            rerank_score: number | null;
+        };
+        /**
+         * SearchMode
+         * @enum {string}
+         */
+        SearchMode: "vector" | "fulltext" | "hybrid";
+        /** SearchRequest */
+        SearchRequest: {
+            /** Query */
+            query: string;
+            /**
+             * K
+             * @default 5
+             */
+            k: number;
+            /** @default hybrid */
+            mode: components["schemas"]["SearchMode"];
+            /**
+             * Rerank
+             * @default true
+             */
+            rerank: boolean;
+            /**
+             * Candidates
+             * @description First-stage results per list.
+             * @default 30
+             */
+            candidates: number;
         };
         /**
          * Split
@@ -1946,6 +2674,36 @@ export interface components {
             token_type: string;
             /** Expires In */
             expires_in: number;
+        };
+        /** TraceStepOut */
+        TraceStepOut: {
+            /** Sequence */
+            sequence: number;
+            /** Attempt */
+            attempt: number;
+            /** Node */
+            node: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Latency Ms */
+            latency_ms: number;
+            /** Input */
+            input: {
+                [key: string]: unknown;
+            };
+            /** Output */
+            output: {
+                [key: string]: unknown;
+            };
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Cost Usd */
+            cost_usd: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -3899,6 +4657,68 @@ export interface operations {
             };
         };
     };
+    list_ci_datasets_ci_datasets_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_ci_prompts_ci_prompts_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     start_ci_run_ci_runs_post: {
         parameters: {
             query?: never;
@@ -3961,6 +4781,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_ci_results_ci_runs__run_id__results_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ci_run_metrics_ci_runs__run_id__metrics_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunMetricsOut"];
                 };
             };
             /** @description Validation Error */
@@ -4045,6 +4931,451 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_collections_projects__project_id__rag_collections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_collection_projects__project_id__rag_collections_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_collection_projects__project_id__rag_collections__collection_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_documents_projects__project_id__rag_collections__collection_id__documents_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_document_projects__project_id__rag_collections__collection_id__documents_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_document_projects__project_id__rag_collections__collection_id__documents_upload_post: {
+        parameters: {
+            query: {
+                title: string;
+            };
+            header?: never;
+            path: {
+                collection_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "text/plain": string;
+                "text/markdown": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_chunks_projects__project_id__rag_collections__collection_id__documents__document_id__chunks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: string;
+                document_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChunkOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_document_projects__project_id__rag_collections__collection_id__documents__document_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: string;
+                document_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_projects__project_id__rag_collections__collection_id__search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchHit"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    evaluate_projects__project_id__rag_collections__collection_id__evaluate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_projects__project_id__rag_collections__collection_id__ask_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RagQueryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_query_projects__project_id__rag_collections__collection_id__queries__query_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: string;
+                query_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RagQueryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stream_playground_projects__project_id__playground_stream_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaygroundRequest"];
+            };
+        };
+        responses: {
+            /** @description SSE stream: `token` events, then one `done` or `error` event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

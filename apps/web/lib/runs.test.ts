@@ -40,7 +40,15 @@ test("progress counts every repetition and never overshoots 100%", () => {
 test("run form uses API defaults for empty optional fields", () => {
   assert.deepEqual(parseRunForm(FORM), {
     ok: true,
-    body: { dataset_id: "d1", prompt_id: "p1", temperature: 0, repetitions: 1 },
+    body: {
+      dataset_id: "d1",
+      prompt_id: "p1",
+      temperature: 0,
+      repetitions: 1,
+      target: "llm",
+      rag_k: 5,
+      rag_max_retries: 2,
+    },
   });
   const full = parseRunForm({
     ...FORM,
@@ -61,6 +69,9 @@ test("run form uses API defaults for empty optional fields", () => {
       model: "llama3",
       temperature: 0.7,
       repetitions: 5,
+      target: "llm",
+      rag_k: 5,
+      rag_max_retries: 2,
       rubric_id: "r1",
     },
   });

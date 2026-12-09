@@ -168,3 +168,10 @@ interview question with a short answer.
 - The server is a thin API client authenticated with a project API key (same `/ci` endpoints as the CLI): one scope, no DB creds.
 - Trade-off: going through HTTP adds a hop and needs the API running, but keeps auth/tenancy and logic in one place.
 - Q: Why raise `ToolError` instead of any exception? A: it returns `isError` with a readable message the model can act on; crashes only say "Error executing tool".
+
+## T22 — Streaming playground
+- Concepts: SSE (`event:`/`data:` lines + blank line over one HTTP response); async generators (`async def` + `yield`) as
+  `Provider.stream`, yielding text deltas then one final `Generation` so tokens/cost reuse the same accounting.
+- Retries (429/5xx) only before the first token: after that a retry would duplicate text, so errors become an in-band `error` event.
+- Trade-off: a Next.js Route Handler relays the stream (token stays in the httpOnly cookie) at the cost of one extra hop.
+- Q: Why not `EventSource`? A: it only does GET and cannot send an Authorization header; `fetch` + `ReadableStream` can.

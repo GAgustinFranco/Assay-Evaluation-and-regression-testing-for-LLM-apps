@@ -5,11 +5,11 @@ callers cannot tell the difference. It is only used when Langfuse is enabled; ot
 plain provider is used and no export code runs at all.
 """
 
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
 from datetime import UTC, datetime
 
 from app.observability.langfuse import LangfuseExporter
-from app.providers.base import Embeddings, Generation, Provider
+from app.providers.base import Embeddings, Generation, Provider, StreamEvent
 
 
 class TracedProvider:
@@ -45,6 +45,29 @@ class TracedProvider:
             started_at=started_at,
         )
         return generation
+
+    async def stream(
+        self,
+        prompt: str,
+        *,
+        system: str | None = None,
+        temperature: float = 0.0,
+        max_tokens: int | None = None,
+    ) -> AsyncIterator[StreamEvent]:
+        """Passes deltas through untouched; exports the final generation once it arrives."""
+        started_at = datetime.now(UTC)
+        async for event in self._inner.stream(
+            prompt, system=system, temperature=temperature, max_tokens=max_tokens
+        ):
+            if isinstance(event, Generation):
+                await self._exporter.generation(
+                    event,
+                    name=f"{event.provider}:{event.model}",
+                    prompt=prompt,
+                    system=system,
+                    started_at=started_at,
+                )
+            yield event
 
     async def embed(self, texts: Sequence[str]) -> Embeddings:
         started_at = datetime.now(UTC)

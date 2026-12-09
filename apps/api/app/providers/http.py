@@ -4,7 +4,7 @@ rate limiting and latency measurement."""
 import asyncio
 import random
 import time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -101,13 +101,7 @@ class HttpTransport:
                         status_code=response.status_code,
                         retryable=True,
                     )
-                retry_after = parse_retry_after(response.headers.get("Retry-After"))
-                delay = (
-                    min(retry_after, self.policy.max_retry_after_s)
-                    if retry_after is not None
-                    else backoff_delay(self.policy, attempt, self._rng)
-                )
-                await self._sleep(delay)
+                await self._sleep(self._retry_delay(response, attempt))
                 continue
 
             if response.is_error:
@@ -121,3 +115,69 @@ class HttpTransport:
             except ValueError as exc:
                 raise ProviderError(self.provider, "response is not valid JSON") from exc
         raise AssertionError("unreachable")  # the loop always returns or raises
+
+    async def stream_lines(
+        self, url: str, payload: dict[str, Any], headers: dict[str, str] | None = None
+    ) -> AsyncIterator[str]:
+        """POSTs JSON and yields the non-empty lines of a streamed response (NDJSON or SSE).
+
+        Retries (408/429/5xx, network errors) happen only before the first line is yielded:
+        once tokens reached the caller, retrying would duplicate them, so later errors raise.
+        """
+        attempts = self.policy.max_attempts
+        for attempt in range(1, attempts + 1):
+            if self.limiter is not None:
+                await self.limiter.acquire()
+            delay: float | None = None
+            started = False
+            try:
+                async with self.client.stream("POST", url, json=payload, headers=headers) as resp:
+                    if resp.status_code in RETRYABLE_STATUS:
+                        if attempt == attempts:
+                            raise ProviderError(
+                                self.provider,
+                                f"HTTP {resp.status_code} after {attempts} attempts",
+                                status_code=resp.status_code,
+                                retryable=True,
+                            )
+                        delay = self._retry_delay(resp, attempt)
+                    elif resp.is_error:
+                        await resp.aread()
+                        raise ProviderError(
+                            self.provider,
+                            f"HTTP {resp.status_code}: {resp.text[:300]}",
+                            status_code=resp.status_code,
+                        )
+                    else:
+                        async for line in resp.aiter_lines():
+                            if line.strip():
+                                started = True
+                                yield line
+                        return
+            except httpx.TransportError as exc:
+                if started:
+                    raise ProviderError(
+                        self.provider, f"stream interrupted: {exc!r}", retryable=True
+                    ) from exc
+                if attempt == attempts:
+                    raise ProviderError(
+                        self.provider, f"network error: {exc!r}", retryable=True
+                    ) from exc
+                delay = backoff_delay(self.policy, attempt, self._rng)
+            # Sleep after the `async with` closed the failed response, never while holding it.
+            await self._sleep(delay if delay is not None else 0.0)
+        raise AssertionError("unreachable")
+
+    def _retry_delay(self, response: httpx.Response, attempt: int) -> float:
+        """Server-sent Retry-After (capped) if present, else exponential backoff with jitter."""
+        retry_after = parse_retry_after(response.headers.get("Retry-After"))
+        if retry_after is not None:
+            return min(retry_after, self.policy.max_retry_after_s)
+        return backoff_delay(self.policy, attempt, self._rng)
+
+
+def sse_data(line: str) -> str | None:
+    """Payload of a Server-Sent Events `data:` line, or None for comments/other fields."""
+    if not line.startswith("data:"):
+        return None
+    return line[5:].strip()

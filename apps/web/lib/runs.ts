@@ -68,6 +68,10 @@ export function parseRunForm(values: RunFormValues): ParsedRunForm {
     prompt_id: values.prompt_id,
     temperature,
     repetitions: repetitions ?? 1,
+    // The web form only starts plain model runs; these are the API defaults for that target.
+    target: "llm",
+    rag_k: 5,
+    rag_max_retries: 2,
   };
   if (datasetVersion !== undefined) body.dataset_version = datasetVersion;
   if (promptVersion !== undefined) body.prompt_version = promptVersion;
