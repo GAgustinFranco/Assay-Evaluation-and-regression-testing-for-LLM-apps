@@ -5,6 +5,7 @@ from app.providers.base import (
     Generation,
     Provider,
     ProviderError,
+    StreamEvent,
     UnsupportedOperationError,
 )
 from app.providers.factory import build_provider, provider_for
@@ -14,6 +15,7 @@ __all__ = [
     "Generation",
     "Provider",
     "ProviderError",
+    "StreamEvent",
     "UnsupportedOperationError",
     "build_provider",
     "provider_for",

@@ -1,10 +1,18 @@
 """Google Gemini (free tier) adapter over the REST API: generateContent and batchEmbedContents."""
 
-from collections.abc import Sequence
+import json
+import time
+from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
-from app.providers.base import Embeddings, Generation, ProviderError, estimate_tokens
-from app.providers.http import HttpTransport
+from app.providers.base import (
+    Embeddings,
+    Generation,
+    ProviderError,
+    StreamEvent,
+    estimate_tokens,
+)
+from app.providers.http import HttpTransport, sse_data
 from app.providers.pricing import estimate_cost
 
 
@@ -28,6 +36,54 @@ class GeminiProvider:
         temperature: float = 0.0,
         max_tokens: int | None = None,
     ) -> Generation:
+        payload = self._payload(prompt, system, temperature, max_tokens)
+        body, latency_ms = await self._http.post_json(
+            f"/models/{self.model}:generateContent", payload, self._headers
+        )
+        try:
+            text = self._candidate_text(body)
+        except (KeyError, IndexError, TypeError) as exc:
+            # No candidates usually means the prompt was blocked by safety filters.
+            raise ProviderError(self.name, "response has no candidate text") from exc
+        return self._generation(body.get("usageMetadata") or {}, prompt, text, latency_ms)
+
+    async def stream(
+        self,
+        prompt: str,
+        *,
+        system: str | None = None,
+        temperature: float = 0.0,
+        max_tokens: int | None = None,
+    ) -> AsyncIterator[StreamEvent]:
+        """`streamGenerateContent?alt=sse` sends SSE `data:` lines, each a partial response with
+        new text; `usageMetadata` is cumulative, so the last one seen holds the totals."""
+        payload = self._payload(prompt, system, temperature, max_tokens)
+        started = time.perf_counter()
+        parts: list[str] = []
+        usage: dict[str, Any] = {}
+        async for line in self._http.stream_lines(
+            f"/models/{self.model}:streamGenerateContent?alt=sse", payload, self._headers
+        ):
+            data = sse_data(line)
+            if not data:
+                continue
+            try:
+                chunk = json.loads(data)
+                delta = self._candidate_text(chunk) if chunk.get("candidates") else ""
+            except (ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
+                raise ProviderError(self.name, "unexpected stream chunk") from exc
+            usage = chunk.get("usageMetadata") or usage
+            if delta:
+                parts.append(delta)
+                yield delta
+        if not parts:
+            raise ProviderError(self.name, "stream has no candidate text")
+        latency_ms = (time.perf_counter() - started) * 1000
+        yield self._generation(usage, prompt, "".join(parts), latency_ms)
+
+    def _payload(
+        self, prompt: str, system: str | None, temperature: float, max_tokens: int | None
+    ) -> dict[str, Any]:
         config: dict[str, Any] = {"temperature": temperature}
         if max_tokens is not None:
             config["maxOutputTokens"] = max_tokens
@@ -37,17 +93,16 @@ class GeminiProvider:
         }
         if system:
             payload["systemInstruction"] = {"parts": [{"text": system}]}
+        return payload
 
-        body, latency_ms = await self._http.post_json(
-            f"/models/{self.model}:generateContent", payload, self._headers
-        )
-        try:
-            parts = body["candidates"][0]["content"]["parts"]
-            text = "".join(part.get("text", "") for part in parts)
-        except (KeyError, IndexError, TypeError) as exc:
-            # No candidates usually means the prompt was blocked by safety filters.
-            raise ProviderError(self.name, "response has no candidate text") from exc
-        usage = body.get("usageMetadata") or {}
+    @staticmethod
+    def _candidate_text(body: dict[str, Any]) -> str:
+        parts = body["candidates"][0]["content"]["parts"]
+        return "".join(part.get("text", "") for part in parts)
+
+    def _generation(
+        self, usage: dict[str, Any], prompt: str, text: str, latency_ms: float
+    ) -> Generation:
         input_tokens = int(usage.get("promptTokenCount") or estimate_tokens(prompt))
         output_tokens = int(usage.get("candidatesTokenCount") or estimate_tokens(text))
         return Generation(

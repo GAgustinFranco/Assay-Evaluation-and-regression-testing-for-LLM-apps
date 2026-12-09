@@ -141,7 +141,7 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
   - Done when: an MCP server built with the official Python SDK exposes the tools over stdio; docs show how
     to connect it from an MCP client; tools are tested against the fake provider.
 
-- [ ] **T22 [opt] Streaming playground** — SSE endpoint and simple UI to try a prompt/model with live tokens and cost.
+- [x] **T22 [opt] Streaming playground** — SSE endpoint and simple UI to try a prompt/model with live tokens and cost.
   - Done when: tokens stream via SSE into the UI and final tokens/cost are shown.
 
 - [ ] **T23 [opt] Agent eval** — Small tool-using agent (LangGraph) with human approval for sensitive actions;

@@ -1,10 +1,12 @@
 """Deterministic, offline provider for tests and CI: same input -> same output, no network."""
 
+import asyncio
 import hashlib
 import math
-from collections.abc import Mapping, Sequence
+import re
+from collections.abc import AsyncIterator, Mapping, Sequence
 
-from app.providers.base import Embeddings, Generation, estimate_tokens
+from app.providers.base import Embeddings, Generation, StreamEvent, estimate_tokens
 
 
 def _digest(text: str) -> bytes:
@@ -20,11 +22,14 @@ class FakeProvider:
         model: str = "fake-model",
         responses: Mapping[str, str] | None = None,
         dimensions: int = 64,
+        chunk_delay_s: float = 0.0,
     ) -> None:
-        """`responses` maps an exact prompt to a canned reply (e.g. a judge's JSON in tests)."""
+        """`responses` maps an exact prompt to a canned reply (e.g. a judge's JSON in tests).
+        `chunk_delay_s` slows `stream` down so a demo shows tokens arriving (0 in tests)."""
         self.model = model
         self._responses = dict(responses or {})
         self.dimensions = dimensions
+        self.chunk_delay_s = chunk_delay_s
 
     async def generate(
         self,
@@ -52,6 +57,24 @@ class FakeProvider:
             latency_ms=float(input_tokens + output_tokens),  # deterministic stand-in
             cost_usd=0.0,
         )
+
+    async def stream(
+        self,
+        prompt: str,
+        *,
+        system: str | None = None,
+        temperature: float = 0.0,
+        max_tokens: int | None = None,
+    ) -> AsyncIterator[StreamEvent]:
+        """Streams exactly what `generate` returns, one word (plus its trailing space) at a time."""
+        generation = await self.generate(
+            prompt, system=system, temperature=temperature, max_tokens=max_tokens
+        )
+        for chunk in re.findall(r"\S+\s*|\s+", generation.text):
+            if self.chunk_delay_s:
+                await asyncio.sleep(self.chunk_delay_s)
+            yield chunk
+        yield generation
 
     async def embed(self, texts: Sequence[str]) -> Embeddings:
         vectors = [self._vector(text) for text in texts]

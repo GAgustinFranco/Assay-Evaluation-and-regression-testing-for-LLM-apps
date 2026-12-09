@@ -10,6 +10,7 @@ from app.api.ci import router as ci_router
 from app.api.datasets import router as datasets_router
 from app.api.health import router as health_router
 from app.api.organizations import router as organizations_router
+from app.api.playground import router as playground_router
 from app.api.projects import router as projects_router
 from app.api.prompts import router as prompts_router
 from app.api.rag import router as rag_router
@@ -56,6 +57,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(runs_router)
     app.include_router(ci_router)
     app.include_router(rag_router)
+    app.include_router(playground_router)
     return app
 
 

@@ -1,7 +1,7 @@
 """Runs: creation enqueues one job per case, state machine, cancellation, idempotency, retries."""
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
 import httpx
@@ -14,7 +14,7 @@ from sqlalchemy import select
 from app.core.config import Settings
 from app.models import RunResult
 from app.observability.langfuse import LangfuseExporter
-from app.providers.base import Embeddings, Generation, Provider, ProviderError
+from app.providers.base import Embeddings, Generation, Provider, ProviderError, StreamEvent
 from app.providers.fake import FakeProvider
 from app.services import stats
 from app.services.runs import JobOutcome, execute_case, idempotency_key
@@ -59,6 +59,17 @@ class FailingProvider:
     ) -> Generation:
         self.calls += 1
         raise self.error
+
+    async def stream(
+        self,
+        prompt: str,
+        *,
+        system: str | None = None,
+        temperature: float = 0.0,
+        max_tokens: int | None = None,
+    ) -> AsyncIterator[StreamEvent]:
+        raise self.error
+        yield ""  # unreachable; the `yield` makes this an async generator like real providers
 
     async def embed(self, texts: Sequence[str]) -> Embeddings:
         raise self.error
