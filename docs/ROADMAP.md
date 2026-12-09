@@ -144,7 +144,7 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
 - [x] **T22 [opt] Streaming playground** — SSE endpoint and simple UI to try a prompt/model with live tokens and cost.
   - Done when: tokens stream via SSE into the UI and final tokens/cost are shown.
 
-- [ ] **T23 [opt] Agent eval** — Small tool-using agent (LangGraph) with human approval for sensitive actions;
+- [x] **T23 [opt] Agent eval** — Small tool-using agent (LangGraph) with human approval for sensitive actions;
   metrics for correct tool choice and number of steps.
   - Done when: sensitive tool calls pause for approval; tool-choice accuracy and step counts are reported.
 

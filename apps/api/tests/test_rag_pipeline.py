@@ -335,7 +335,7 @@ def test_langgraph_stays_out_of_the_eval_engine() -> None:
     app_dir = Path(__file__).resolve().parents[1] / "app"
     framework = ("langgraph", "langchain", "langsmith", "app.rag.pipeline")
     rules: list[tuple[Path, tuple[str, ...]]] = [
-        (path, (*framework, "app.rag")) for path in (app_dir / "services").glob("*.py")
+        (path, (*framework, "app.rag", "app.agent")) for path in (app_dir / "services").glob("*.py")
     ]
     rules.append((app_dir / "worker.py", framework))
     offenders: list[str] = []

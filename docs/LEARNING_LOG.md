@@ -175,3 +175,10 @@ interview question with a short answer.
 - Retries (429/5xx) only before the first token: after that a retry would duplicate text, so errors become an in-band `error` event.
 - Trade-off: a Next.js Route Handler relays the stream (token stays in the httpOnly cookie) at the cost of one extra hop.
 - Q: Why not `EventSource`? A: it only does GET and cannot send an Authorization header; `fetch` + `ReadableStream` can.
+
+## T23 — Agent eval
+- Concepts: LangGraph `interrupt()` + checkpointer: the run pauses before a sensitive tool, state is saved by `thread_id`,
+  and `Command(resume=True|False)` continues it in a later request; a rejection becomes an observation the agent must handle.
+- Metrics: exact tool-sequence match (accuracy + bootstrap CI over cases), multiset precision/recall, steps vs budget.
+- Trade-off: in-memory checkpointer (simple, offline) loses paused sessions on restart; a Postgres saver would persist them.
+- Q: How do you eval an agent that waits for humans? A: a fixed approval policy answers interrupts; count them to prove gating.
