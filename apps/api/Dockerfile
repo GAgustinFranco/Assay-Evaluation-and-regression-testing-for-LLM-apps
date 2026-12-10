@@ -11,6 +11,7 @@ RUN uv sync --locked --no-dev
 COPY alembic.ini ./
 COPY migrations ./migrations
 COPY app ./app
+COPY start.sh ./
 
 ENV PATH="/app/.venv/bin:$PATH"
 EXPOSE 8000

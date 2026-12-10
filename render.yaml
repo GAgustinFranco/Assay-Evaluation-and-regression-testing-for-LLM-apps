@@ -6,10 +6,12 @@ services:
     name: assay-api
     runtime: docker
     plan: free
+    # Same AWS region as the Neon project (us-east-1); a far database adds latency to every query.
+    region: virginia
     dockerContext: ./apps/api
     dockerfilePath: ./apps/api/Dockerfile
-    # Render injects $PORT; migrations are idempotent, so applying them on every start is safe.
-    dockerCommand: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT"
+    # start.sh applies migrations (idempotent), then serves on the $PORT Render injects.
+    dockerCommand: sh /app/start.sh
     healthCheckPath: /health
     autoDeploy: true
     buildFilter:

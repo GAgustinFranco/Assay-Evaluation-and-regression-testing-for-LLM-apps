@@ -162,4 +162,5 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
   - Done when: the demo is reachable on a free host (free-tier terms verified at that time); README and
     ADRs are complete; video script and resume bullets are in `docs/`.
   - Status: README, ADRs 0003-0005, video script, resume bullets and free deploy config (`render.yaml`,
-    `docs/DEPLOY.md`, in-process queue) done; the live deployment is pending the owner's free accounts.
+    `docs/DEPLOY.md`, in-process queue) done. Live since 2026-12-10: web on Vercel, API on Render
+    (`assay-api-vehl.onrender.com`), Postgres on Neon, demo project seeded with the fake provider.
