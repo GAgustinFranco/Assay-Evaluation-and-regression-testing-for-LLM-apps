@@ -10,8 +10,8 @@ services:
     region: virginia
     dockerContext: ./apps/api
     dockerfilePath: ./apps/api/Dockerfile
-    # Render injects $PORT; migrations are idempotent, so applying them on every start is safe.
-    dockerCommand: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT"
+    # start.sh applies migrations (idempotent), then serves on the $PORT Render injects.
+    dockerCommand: sh /app/start.sh
     healthCheckPath: /health
     autoDeploy: true
     buildFilter:
