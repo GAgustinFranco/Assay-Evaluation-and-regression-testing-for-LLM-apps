@@ -155,9 +155,11 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
   - Done when: seed script loads ~100 cases; results from real free-tier/local runs are stored; the
     /case-study page shows comparisons with CIs, calibration table, findings and limitations.
 
-- [ ] **T25 [core] Release** — Free deployment with preloaded demo data, English README (problem, architecture
+- [x] **T25 [core] Release** — Free deployment with preloaded demo data, English README (problem, architecture
   diagram, one-command setup, results, decisions, limitations, "what I'd do next", how Claude Code was used),
   3-4 short ADRs (pgvector vs dedicated vector DB, own evals + Langfuse vs LangSmith, LangGraph scope,
   single-annotator calibration), 60-second video script, resume bullets in English.
   - Done when: the demo is reachable on a free host (free-tier terms verified at that time); README and
     ADRs are complete; video script and resume bullets are in `docs/`.
+  - Status: README, ADRs 0003-0005, video script, resume bullets and free deploy config (`render.yaml`,
+    `docs/DEPLOY.md`, in-process queue) done; the live deployment is pending the owner's free accounts.

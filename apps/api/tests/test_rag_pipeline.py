@@ -337,7 +337,7 @@ def test_langgraph_stays_out_of_the_eval_engine() -> None:
     rules: list[tuple[Path, tuple[str, ...]]] = [
         (path, (*framework, "app.rag", "app.agent")) for path in (app_dir / "services").glob("*.py")
     ]
-    rules.append((app_dir / "worker.py", framework))
+    rules += [(app_dir / name, framework) for name in ("worker.py", "inline_queue.py")]
     offenders: list[str] = []
     for path, forbidden in rules:
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):

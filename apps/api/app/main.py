@@ -20,7 +20,8 @@ from app.api.runs import router as runs_router
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.db.session import create_engine, create_sessionmaker
-from app.services.queue import ArqJobQueue
+from app.inline_queue import InlineJobQueue
+from app.services.queue import ArqJobQueue, JobQueue
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -29,7 +30,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     configure_logging(settings.log_level)
 
     engine = create_engine(settings)
-    job_queue = ArqJobQueue(settings.redis_url)
+    sessionmaker = create_sessionmaker(engine)
+    job_queue: JobQueue = (
+        InlineJobQueue(settings, sessionmaker)
+        if settings.queue_backend == "inline"
+        else ArqJobQueue(settings.redis_url)
+    )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -45,7 +51,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # app.state is a per-app bag for shared resources; dependencies read it via request.app.state.
     app.state.settings = settings
     app.state.engine = engine
-    app.state.sessionmaker = create_sessionmaker(engine)
+    app.state.sessionmaker = sessionmaker
     app.state.job_queue = job_queue  # tests replace it with an in-memory queue
 
     app.include_router(health_router)
