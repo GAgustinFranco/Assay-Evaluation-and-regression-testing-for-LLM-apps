@@ -6,7 +6,7 @@ Version datasets and prompts, run models N times, score answers with determinist
 versioned-rubric LLM judge, compare runs with bootstrap confidence intervals, calibrate the judge
 against blind human labels, and block pull requests when quality drops.
 
-- **Live demo:** _link added after deployment_ (free hosting; the API sleeps when idle, so the first
+- **Live demo:** [assay-evaluation-and-regression-tes.vercel.app](https://assay-evaluation-and-regression-tes.vercel.app), sign in with `demo@assay.dev` / `assay-demo-2026` (free hosting; the API sleeps when idle, so the first
   request can take about a minute). Demo data uses the offline fake provider. Deploy guide: [`docs/DEPLOY.md`](docs/DEPLOY.md).
 - **Case study:** `/case-study` in the web app; how to run it: [`docs/CASE_STUDY.md`](docs/CASE_STUDY.md).
 
