@@ -19,7 +19,8 @@ locally and published as `apps/web/content/case-study.json`.
 
 ## 1. Database (Neon)
 
-1. Create a project (Postgres 17, region close to your Render region).
+1. Create a project (Postgres 17, region AWS US East / N. Virginia, next to the Render region set in
+   `render.yaml`: `virginia`).
 2. Copy the **direct** connection string (host without `-pooler`: asyncpg's prepared statements do not work
    through PgBouncer's transaction mode) and turn it into an asyncpg URL:
    `postgresql+asyncpg://USER:PASSWORD@HOST/DBNAME?ssl=require`
