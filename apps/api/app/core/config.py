@@ -34,7 +34,9 @@ class Settings(BaseSettings):
     )
     db_echo: bool = False
 
-    # Job queue (ARQ on Redis). A run's case jobs are tried at most this many times.
+    # Job queue. `arq`: Redis + a separate worker process. `inline`: asyncio tasks inside the API
+    # (single free web service, no Redis; pending jobs are lost on restart). Tried at most N times.
+    queue_backend: Literal["arq", "inline"] = "arq"
     redis_url: str = "redis://localhost:6379/0"
     run_job_max_tries: int = Field(default=3, ge=1)
 

@@ -189,3 +189,10 @@ interview question with a short answer.
 - Resumable in-process runner: `execute_case` is idempotent, so a re-run only executes missing (case, repetition) pairs.
 - Trade-off: a static JSON report (simple, public, deployable) instead of a live endpoint, at the cost of re-exporting.
 - Q: How do you keep a case study honest? A: CIs + "significant only if the CI excludes 0", calibrated judge, stated limits.
+
+## T25 — Release
+- Concepts: free-tier deploy split by strength (Render web service for the API, Neon Postgres + pgvector, Vercel for
+  Next.js); Infrastructure as Code with a Render Blueprint; ADRs as short, dated records of context/decision/consequences.
+- `QUEUE_BACKEND=inline` runs jobs as asyncio tasks in the API (same `JobQueue` protocol), so one free service needs no Redis/worker.
+- Trade-off: in-process jobs are lost if the host sleeps or restarts, unlike ARQ + Redis; acceptable for a demo only.
+- Q: Why keep references to `asyncio.create_task` results? A: the loop holds tasks weakly; an unreferenced task can be garbage-collected mid-run.
