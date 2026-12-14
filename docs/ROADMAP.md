@@ -154,6 +154,9 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
   judge calibration table (agreement per rubric version), a /case-study page with honest findings and limitations.
   - Done when: seed script loads ~100 cases; results from real free-tier/local runs are stored; the
     /case-study page shows comparisons with CIs, calibration table, findings and limitations.
+  - Status: real run done 2026-12-14 on the Google AI Studio free tier (preset `gemini`, 1,900 results,
+    0 failed, 60 blind human labels + 20 retest). RAG +0.63/+0.71 on knowledge-base questions, but it
+    refuses general questions; judge-human kappa 0.01 (v1) / 0.14 (v2), so the judge is not validated.
 
 - [x] **T25 [core] Release** — Free deployment with preloaded demo data, English README (problem, architecture
   diagram, one-command setup, results, decisions, limitations, "what I'd do next", how Claude Code was used),

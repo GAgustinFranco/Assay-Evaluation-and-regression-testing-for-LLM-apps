@@ -94,7 +94,16 @@ def test_parse_args_applies_preset_and_overrides() -> None:
     assert config.models == PRESETS["groq"].models
     assert config.judge == ModelRef("gemini", "gemini-2.5-flash")
     assert (config.offline, config.project_name) == (False, "Case study")
-    assert (options.command, options.email) == ("run", EMAIL)
+    assert (options.command, options.email, options.max_jobs) == ("run", EMAIL, None)
+
+
+def test_parse_args_gemini_preset_and_max_jobs() -> None:
+    config, options = parse_args(
+        ["run", "--email", EMAIL, "--preset", "gemini", "--max-jobs", "50"]
+    )
+    assert config.models == PRESETS["gemini"].models
+    assert config.judge not in config.models
+    assert options.max_jobs == 50
 
 
 def test_real_presets_refuse_fake_embeddings_and_a_self_judging_model() -> None:
@@ -315,3 +324,31 @@ async def test_execute_pending_backs_off_on_rate_limits_then_stores_results(
         # Resuming finds nothing left to do.
         again, pending = await ensure_run(session, seeded, slot, config)
         assert (again.id, pending) == (run.id, [])
+
+
+async def test_execute_pending_max_jobs_splits_a_run_across_calls(
+    db_app: FastAPI, owner: dict[str, Any]
+) -> None:
+    config = fake_config(limit=2, repetitions=1)
+    async with db_app.state.sessionmaker() as session:
+        seeded = await seed(
+            session,
+            email=EMAIL,
+            project_name=config.project_name,
+            dataset_name=config.dataset_name,
+            cases=select_cases(build_cases(), 2),
+            embedder=FakeProvider(),
+        )
+        slot = run_slots(config)[0]
+        run, cases = await ensure_run(session, seeded, slot, config)
+    getter: Callable[[str, str], Any] = lambda _name, model: FakeProvider(model=model)  # noqa: E731
+
+    first = await execute_pending(db_app.state.sessionmaker, getter, run.id, 1, cases, max_jobs=1)
+    async with db_app.state.sessionmaker() as session:
+        stored = await session.get(Run, run.id)
+        assert first == 1 and stored is not None and stored.status is RunStatus.RUNNING
+
+    second = await execute_pending(db_app.state.sessionmaker, getter, run.id, 1, cases, max_jobs=1)
+    async with db_app.state.sessionmaker() as session:
+        stored = await session.get(Run, run.id)
+        assert second == 1 and stored is not None and stored.status is RunStatus.COMPLETED

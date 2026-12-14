@@ -1,0 +1,1175 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-14T15:58:16.871170+00:00",
+  "offline_demo": false,
+  "setup": {
+    "preset": "gemini",
+    "models": {
+      "A": "gemini:gemma-4-26b-a4b-it",
+      "B": "gemini:gemini-3.1-flash-lite"
+    },
+    "judge": "gemini:gemma-4-31b-it",
+    "embedding": "gemini:gemini-embedding-001",
+    "reranker": "fake",
+    "temperature": 0.7,
+    "max_tokens": 300,
+    "repetitions": 3,
+    "prompts": {
+      "baseline": "Answer the following question.\n\nQuestion: {{question}}",
+      "concise": "You are the support assistant of Larkspur Cycles, an e-bike company. Answer in at most two sentences. If you do not know the answer, say \"I don't know\" instead of guessing.\n\nTopic: {{category}}\nQuestion: {{question}}"
+    },
+    "knowledge_base": [
+      "Warranty",
+      "Returns and refunds",
+      "Shipping",
+      "Battery care",
+      "Models and specifications",
+      "Service and maintenance",
+      "App, accounts and privacy",
+      "Theft",
+      "Payments and financing"
+    ]
+  },
+  "dataset": {
+    "name": "larkspur-support",
+    "version": 1,
+    "cases": 100,
+    "kb_cases": 70,
+    "general_cases": 30,
+    "categories": {
+      "warranty": 8,
+      "returns": 9,
+      "shipping": 9,
+      "battery": 8,
+      "models": 10,
+      "service": 6,
+      "app": 7,
+      "theft": 6,
+      "payments": 7,
+      "general": 30
+    }
+  },
+  "runs": [
+    {
+      "key": "llm-a-baseline",
+      "label": "Model A · baseline prompt · no RAG",
+      "model_label": "A",
+      "provider": "gemini",
+      "model": "gemma-4-26b-a4b-it",
+      "prompt": "baseline",
+      "target": "llm",
+      "rubric_version": 2,
+      "repetitions": 3,
+      "run_id": "703b147f-d85c-4af6-b37a-cce527dd9651",
+      "status": "completed",
+      "created_at": "2026-12-10T21:26:39.492129+00:00",
+      "finished_at": "2026-12-10T22:11:58.036914+00:00",
+      "counts": {
+        "results": 300,
+        "failed": 0,
+        "judge_errors": 0,
+        "input_tokens": 5940,
+        "output_tokens": 32089
+      },
+      "metrics": {
+        "judge_score": {
+          "n_cases": 100,
+          "n_values": 300,
+          "mean": 0.5222,
+          "std": 0.3533,
+          "within_case_std": 0.0539,
+          "ci_low": 0.4533,
+          "ci_high": 0.5922
+        },
+        "checks_pass_rate": {
+          "n_cases": 100,
+          "n_values": 300,
+          "mean": 0.53,
+          "std": 0.4472,
+          "within_case_std": 0.1328,
+          "ci_low": 0.44,
+          "ci_high": 0.6167
+        },
+        "latency_ms": {
+          "n_cases": 100,
+          "n_values": 300,
+          "mean": 2889.4869,
+          "std": 2022.0386,
+          "within_case_std": 440.7603,
+          "ci_low": 2506.4391,
+          "ci_high": 3294.6052
+        },
+        "cost_usd": {
+          "n_cases": 100,
+          "n_values": 300,
+          "mean": 0.0,
+          "std": 0.0,
+          "within_case_std": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0
+        }
+      },
+      "judge_score_by_subset": {
+        "kb": {
+          "n_cases": 70,
+          "n_values": 210,
+          "mean": 0.3175,
+          "std": 0.1932,
+          "within_case_std": 0.077,
+          "ci_low": 0.2746,
+          "ci_high": 0.3651
+        },
+        "general": {
+          "n_cases": 30,
+          "n_values": 90,
+          "mean": 1.0,
+          "std": 0.0,
+          "within_case_std": 0.0,
+          "ci_low": 1.0,
+          "ci_high": 1.0
+        }
+      }
+    },
+    {
+      "key": "llm-a-concise",
+      "label": "Model A · concise prompt · no RAG",
+      "model_label": "A",
+      "provider": "gemini",
+      "model": "gemma-4-26b-a4b-it",
+      "prompt": "concise",
+      "target": "llm",
+      "rubric_version": 2,
+      "repetitions": 3,
+      "run_id": "277c76a5-ac6f-4a06-bc4f-f39236c933ed",
+      "status": "completed",
+      "created_at": "2026-12-10T22:11:58.060499+00:00",
+      "finished_at": "2026-12-10T22:54:37.043044+00:00",
+      "counts": {
+        "results": 300,
+        "failed": 0,
+        "judge_errors": 0,
+        "input_tokens": 18540,
+        "output_tokens": 4398
+      },
+      "metrics": {
+        "judge_score": {
+          "n_cases": 100,
+          "n_values": 300,
+          "mean": 0.4856,
+          "std": 0.3285,
+          "within_case_std": 0.038,
+          "ci_low": 0.4222,
+          "ci_high": 0.55
+        },
+        "checks_pass_rate": {
+          "n_cases": 100,
+          "n_values": 300,
+          "mean": 1.0,
+          "std": 0.0,
+          "within_case_std": 0.0,
+          "ci_low": 1.0,
+          "ci_high": 1.0
+        },
+        "latency_ms": {
+          "n_cases": 100,
+          "n_values": 300,
+          "mean": 1027.5682,
+          "std": 1004.6063,
+          "within_case_std": 268.0745,
+          "ci_low": 889.1408,
+          "ci_high": 1250.0898
+        },
+        "cost_usd": {
+          "n_cases": 100,
+          "n_values": 300,
+          "mean": 0.0,
+          "std": 0.0,
+          "within_case_std": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0
+        }
+      },
+      "judge_score_by_subset": {
+        "kb": {
+          "n_cases": 70,
+          "n_values": 210,
+          "mean": 0.3889,
+          "std": 0.2753,
+          "within_case_std": 0.0542,
+          "ci_low": 0.327,
+          "ci_high": 0.4556
+        },
+        "general": {
+          "n_cases": 30,
+          "n_values": 90,
+          "mean": 0.7111,
+          "std": 0.336,
+          "within_case_std": 0.0,
+          "ci_low": 0.6,
+          "ci_high": 0.8222
+        }
+      }
+    },
+    {
+      "key": "rag-a-baseline",
+      "label": "Model A · baseline prompt · RAG",
+      "model_label": "A",
+      "provider": "gemini",
+      "model": "gemma-4-26b-a4b-it",
+      "prompt": "baseline",
+      "target": "rag",
+      "rubric_version": 2,
+      "repetitions": 3,
+      "run_id": "4f7d12a0-1229-4298-af58-779c6effce45",
+      "status": "completed",
+      "created_at": "2026-12-10T22:54:37.070803+00:00",
+      "finished_at": "2026-12-11T01:58:28.637794+00:00",
+      "counts": {
+        "results": 300,
+        "failed": 0,
+        "judge_errors": 0,
+        "input_tokens": 437284,
+        "output_tokens": 16158
+      },
+      "metrics": {
+        "judge_score": {
+          "n_cases": 100,
+          "n_values": 300,
+          "mean": 0.7667,
+          "std": 0.3044,
+          "within_case_std": 0.0038,
+          "ci_low": 0.7078,
+          "ci_high": 0.8256
+        },
+        "checks_pass_rate": {
+          "n_cases": 100,
+          "n_values": 300,
+          "mean": 1.0,
+          "std": 0.0,
+          "within_case_std": 0.0,
+          "ci_low": 1.0,
+          "ci_high": 1.0
+        },
+        "latency_ms": {
+          "n_cases": 100,
+          "n_values": 300,
+          "mean": 61449.699,
+          "std": 35046.9568,
+          "within_case_std": 29379.5672,
+          "ci_low": 54913.1389,
+          "ci_high": 68509.095
+        },
+        "cost_usd": {
+          "n_cases": 100,
+          "n_values": 300,
+          "mean": 0.0,
+          "std": 0.0,
+          "within_case_std": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0
+        },
+        "faithfulness": {
+          "n_cases": 100,
+          "n_values": 300,
+          "mean": 1.0,
+          "std": 0.0,
+          "within_case_std": 0.0,
+          "ci_low": 1.0,
+          "ci_high": 1.0
+        },
+        "context_relevance": {
+          "n_cases": 100,
+          "n_values": 300,
+          "mean": 0.14,
+          "std": 0.0964,
+          "within_case_std": 0.0,
+          "ci_low": 0.122,
+          "ci_high": 0.158
+        },
+        "citation_correctness": {
+          "n_cases": 100,
+          "n_values": 300,
+          "mean": 0.69,
+          "std": 0.4648,
+          "within_case_std": 0.0,
+          "ci_low": 0.6,
+          "ci_high": 0.78
+        }
+      },
+      "judge_score_by_subset": {
+        "kb": {
+          "n_cases": 70,
+          "n_values": 210,
+          "mean": 0.9524,
+          "std": 0.1277,
+          "within_case_std": 0.0055,
+          "ci_low": 0.9206,
+          "ci_high": 0.9794
+        },
+        "general": {
+          "n_cases": 30,
+          "n_values": 90,
+          "mean": 0.3333,
+          "std": 0.0,
+          "within_case_std": 0.0,
+          "ci_low": 0.3333,
+          "ci_high": 0.3333
+        }
+      }
+    },
+    {
+      "key": "llm-b-baseline",
+      "label": "Model B · baseline prompt · no RAG",
+      "model_label": "B",
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "prompt": "baseline",
+      "target": "llm",
+      "rubric_version": 2,
+      "repetitions": 3,
+      "run_id": "4f9a2b9c-499e-44a6-9686-62cee1437f42",
+      "status": "completed",
+      "created_at": "2026-12-11T01:58:28.654497+00:00",
+      "finished_at": "2026-12-11T02:38:30.063952+00:00",
+      "counts": {
+        "results": 300,
+        "failed": 0,
+        "judge_errors": 0,
+        "input_tokens": 5940,
+        "output_tokens": 48416
+      },
+      "metrics": {
+        "judge_score": {
+          "n_cases": 100,
+          "n_values": 300,
+          "mean": 0.4772,
+          "std": 0.4458,
+          "within_case_std": 0.0605,
+          "ci_low": 0.3928,
+          "ci_high": 0.5633
+        },
+        "checks_pass_rate": {
+          "n_cases": 100,
+          "n_values": 300,
+          "mean": 0.42,
+          "std": 0.4776,
+          "within_case_std": 0.0462,
+          "ci_low": 0.3267,
+          "ci_high": 0.5133
+        },
+        "latency_ms": {
+          "n_cases": 100,
+          "n_values": 300,
+          "mean": 7034.2679,
+          "std": 3003.9353,
+          "within_case_std": 3210.5578,
+          "ci_low": 6484.7559,
+          "ci_high": 7675.4742
+        },
+        "cost_usd": {
+          "n_cases": 100,
+          "n_values": 300,
+          "mean": 0.0,
+          "std": 0.0,
+          "within_case_std": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0
+        }
+      },
+      "judge_score_by_subset": {
+        "kb": {
+          "n_cases": 70,
+          "n_values": 210,
+          "mean": 0.2532,
+          "std": 0.3397,
+          "within_case_std": 0.0864,
+          "ci_low": 0.1762,
+          "ci_high": 0.3333
+        },
+        "general": {
+          "n_cases": 30,
+          "n_values": 90,
+          "mean": 1.0,
+          "std": 0.0,
+          "within_case_std": 0.0,
+          "ci_low": 1.0,
+          "ci_high": 1.0
+        }
+      }
+    },
+    {
+      "key": "llm-b-concise",
+      "label": "Model B · concise prompt · no RAG",
+      "model_label": "B",
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "prompt": "concise",
+      "target": "llm",
+      "rubric_version": 2,
+      "repetitions": 3,
+      "run_id": "4f23a1b2-334a-4f9d-ab18-129a16584ccb",
+      "status": "completed",
+      "created_at": "2026-12-11T20:35:38.059638+00:00",
+      "finished_at": "2026-12-11T21:30:40.630789+00:00",
+      "counts": {
+        "results": 300,
+        "failed": 0,
+        "judge_errors": 0,
+        "input_tokens": 18540,
+        "output_tokens": 7112
+      },
+      "metrics": {
+        "judge_score": {
+          "n_cases": 100,
+          "n_values": 300,
+          "mean": 0.5256,
+          "std": 0.4222,
+          "within_case_std": 0.0623,
+          "ci_low": 0.4411,
+          "ci_high": 0.6089
+        },
+        "checks_pass_rate": {
+          "n_cases": 100,
+          "n_values": 300,
+          "mean": 1.0,
+          "std": 0.0,
+          "within_case_std": 0.0,
+          "ci_low": 1.0,
+          "ci_high": 1.0
+        },
+        "latency_ms": {
+          "n_cases": 100,
+          "n_values": 300,
+          "mean": 1098.0724,
+          "std": 736.4146,
+          "within_case_std": 676.642,
+          "ci_low": 963.4782,
+          "ci_high": 1254.0331
+        },
+        "cost_usd": {
+          "n_cases": 100,
+          "n_values": 300,
+          "mean": 0.0,
+          "std": 0.0,
+          "within_case_std": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0
+        }
+      },
+      "judge_score_by_subset": {
+        "kb": {
+          "n_cases": 70,
+          "n_values": 210,
+          "mean": 0.4349,
+          "std": 0.4342,
+          "within_case_std": 0.0643,
+          "ci_low": 0.3365,
+          "ci_high": 0.5365
+        },
+        "general": {
+          "n_cases": 30,
+          "n_values": 90,
+          "mean": 0.737,
+          "std": 0.3067,
+          "within_case_std": 0.0577,
+          "ci_low": 0.6259,
+          "ci_high": 0.8407
+        }
+      }
+    },
+    {
+      "key": "rag-b-baseline",
+      "label": "Model B · baseline prompt · RAG",
+      "model_label": "B",
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "prompt": "baseline",
+      "target": "rag",
+      "rubric_version": 2,
+      "repetitions": 3,
+      "run_id": "9c7e0c9d-0313-4ff1-90c0-1c19bb0f15bc",
+      "status": "completed",
+      "created_at": "2026-12-11T21:30:48.730298+00:00",
+      "finished_at": "2026-12-14T15:23:43.688736+00:00",
+      "counts": {
+        "results": 300,
+        "failed": 0,
+        "judge_errors": 3,
+        "input_tokens": 436455,
+        "output_tokens": 16061
+      },
+      "metrics": {
+        "judge_score": {
+          "n_cases": 100,
+          "n_values": 297,
+          "mean": 0.7767,
+          "std": 0.3072,
+          "within_case_std": 0.0,
+          "ci_low": 0.7167,
+          "ci_high": 0.8333
+        },
+        "checks_pass_rate": {
+          "n_cases": 100,
+          "n_values": 300,
+          "mean": 1.0,
+          "std": 0.0,
+          "within_case_std": 0.0,
+          "ci_low": 1.0,
+          "ci_high": 1.0
+        },
+        "latency_ms": {
+          "n_cases": 100,
+          "n_values": 300,
+          "mean": 59408.9979,
+          "std": 23278.3057,
+          "within_case_std": 24307.824,
+          "ci_low": 55051.8504,
+          "ci_high": 64045.1162
+        },
+        "cost_usd": {
+          "n_cases": 100,
+          "n_values": 300,
+          "mean": 0.0,
+          "std": 0.0,
+          "within_case_std": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0
+        },
+        "faithfulness": {
+          "n_cases": 100,
+          "n_values": 296,
+          "mean": 1.0,
+          "std": 0.0,
+          "within_case_std": 0.0,
+          "ci_low": 1.0,
+          "ci_high": 1.0
+        },
+        "context_relevance": {
+          "n_cases": 100,
+          "n_values": 296,
+          "mean": 0.14,
+          "std": 0.0964,
+          "within_case_std": 0.0,
+          "ci_low": 0.122,
+          "ci_high": 0.158
+        },
+        "citation_correctness": {
+          "n_cases": 100,
+          "n_values": 296,
+          "mean": 0.69,
+          "std": 0.4648,
+          "within_case_std": 0.0,
+          "ci_low": 0.6,
+          "ci_high": 0.78
+        }
+      },
+      "judge_score_by_subset": {
+        "kb": {
+          "n_cases": 70,
+          "n_values": 207,
+          "mean": 0.9667,
+          "std": 0.1156,
+          "within_case_std": 0.0,
+          "ci_low": 0.9381,
+          "ci_high": 0.9905
+        },
+        "general": {
+          "n_cases": 30,
+          "n_values": 90,
+          "mean": 0.3333,
+          "std": 0.0,
+          "within_case_std": 0.0,
+          "ci_low": 0.3333,
+          "ci_high": 0.3333
+        }
+      }
+    },
+    {
+      "key": "calibration-a-v1",
+      "label": "Model A · baseline prompt · no RAG · rubric v1 (calibration)",
+      "model_label": "A",
+      "provider": "gemini",
+      "model": "gemma-4-26b-a4b-it",
+      "prompt": "baseline",
+      "target": "llm",
+      "rubric_version": 1,
+      "repetitions": 1,
+      "run_id": "4a7a01c5-20b9-48a8-9058-37519807d79f",
+      "status": "completed",
+      "created_at": "2026-12-11T02:38:30.077743+00:00",
+      "finished_at": "2026-12-11T03:40:17.714499+00:00",
+      "counts": {
+        "results": 100,
+        "failed": 0,
+        "judge_errors": 0,
+        "input_tokens": 1980,
+        "output_tokens": 11274
+      },
+      "metrics": {
+        "judge_score": {
+          "n_cases": 100,
+          "n_values": 100,
+          "mean": 0.5017,
+          "std": 0.3565,
+          "within_case_std": 0.0,
+          "ci_low": 0.435,
+          "ci_high": 0.5733
+        },
+        "checks_pass_rate": {
+          "n_cases": 100,
+          "n_values": 100,
+          "mean": 0.47,
+          "std": 0.5016,
+          "within_case_std": 0.0,
+          "ci_low": 0.37,
+          "ci_high": 0.57
+        },
+        "latency_ms": {
+          "n_cases": 100,
+          "n_values": 100,
+          "mean": 19931.1307,
+          "std": 20006.477,
+          "within_case_std": 0.0,
+          "ci_low": 16084.7872,
+          "ci_high": 23858.8695
+        },
+        "cost_usd": {
+          "n_cases": 100,
+          "n_values": 100,
+          "mean": 0.0,
+          "std": 0.0,
+          "within_case_std": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0
+        }
+      },
+      "judge_score_by_subset": {
+        "kb": {
+          "n_cases": 70,
+          "n_values": 70,
+          "mean": 0.2929,
+          "std": 0.1827,
+          "within_case_std": 0.0,
+          "ci_low": 0.25,
+          "ci_high": 0.3333
+        },
+        "general": {
+          "n_cases": 30,
+          "n_values": 30,
+          "mean": 0.9889,
+          "std": 0.0609,
+          "within_case_std": 0.0,
+          "ci_low": 0.9667,
+          "ci_high": 1.0
+        }
+      }
+    }
+  ],
+  "comparisons": [
+    {
+      "key": "prompt-a",
+      "question": "Concise vs baseline prompt (model A)",
+      "baseline": "llm-a-baseline",
+      "candidate": "llm-a-concise",
+      "subset": "all",
+      "metrics": {
+        "judge_score": {
+          "n_cases": 100,
+          "baseline_mean": 0.5222,
+          "candidate_mean": 0.4856,
+          "difference": -0.0367,
+          "ci_low": -0.1022,
+          "ci_high": 0.0278,
+          "significant": false
+        },
+        "checks_pass_rate": {
+          "n_cases": 100,
+          "baseline_mean": 0.53,
+          "candidate_mean": 1.0,
+          "difference": 0.47,
+          "ci_low": 0.3833,
+          "ci_high": 0.56,
+          "significant": true
+        },
+        "latency_ms": {
+          "n_cases": 100,
+          "baseline_mean": 2889.4869,
+          "candidate_mean": 1027.5682,
+          "difference": -1861.9187,
+          "ci_low": -2251.0016,
+          "ci_high": -1483.5627,
+          "significant": true
+        },
+        "cost_usd": {
+          "n_cases": 100,
+          "baseline_mean": 0.0,
+          "candidate_mean": 0.0,
+          "difference": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "significant": false
+        }
+      }
+    },
+    {
+      "key": "prompt-b",
+      "question": "Concise vs baseline prompt (model B)",
+      "baseline": "llm-b-baseline",
+      "candidate": "llm-b-concise",
+      "subset": "all",
+      "metrics": {
+        "judge_score": {
+          "n_cases": 100,
+          "baseline_mean": 0.4772,
+          "candidate_mean": 0.5256,
+          "difference": 0.0483,
+          "ci_low": -0.0278,
+          "ci_high": 0.1256,
+          "significant": false
+        },
+        "checks_pass_rate": {
+          "n_cases": 100,
+          "baseline_mean": 0.42,
+          "candidate_mean": 1.0,
+          "difference": 0.58,
+          "ci_low": 0.4867,
+          "ci_high": 0.6733,
+          "significant": true
+        },
+        "latency_ms": {
+          "n_cases": 100,
+          "baseline_mean": 7034.2679,
+          "candidate_mean": 1098.0724,
+          "difference": -5936.1955,
+          "ci_low": -6582.4596,
+          "ci_high": -5373.7814,
+          "significant": true
+        },
+        "cost_usd": {
+          "n_cases": 100,
+          "baseline_mean": 0.0,
+          "candidate_mean": 0.0,
+          "difference": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "significant": false
+        }
+      }
+    },
+    {
+      "key": "model-baseline",
+      "question": "Model B vs model A (baseline prompt)",
+      "baseline": "llm-a-baseline",
+      "candidate": "llm-b-baseline",
+      "subset": "all",
+      "metrics": {
+        "judge_score": {
+          "n_cases": 100,
+          "baseline_mean": 0.5222,
+          "candidate_mean": 0.4772,
+          "difference": -0.045,
+          "ci_low": -0.1,
+          "ci_high": 0.015,
+          "significant": false
+        },
+        "checks_pass_rate": {
+          "n_cases": 100,
+          "baseline_mean": 0.53,
+          "candidate_mean": 0.42,
+          "difference": -0.11,
+          "ci_low": -0.18,
+          "ci_high": -0.04,
+          "significant": true
+        },
+        "latency_ms": {
+          "n_cases": 100,
+          "baseline_mean": 2889.4869,
+          "candidate_mean": 7034.2679,
+          "difference": 4144.781,
+          "ci_low": 3506.6829,
+          "ci_high": 4808.7579,
+          "significant": true
+        },
+        "cost_usd": {
+          "n_cases": 100,
+          "baseline_mean": 0.0,
+          "candidate_mean": 0.0,
+          "difference": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "significant": false
+        }
+      }
+    },
+    {
+      "key": "model-concise",
+      "question": "Model B vs model A (concise prompt)",
+      "baseline": "llm-a-concise",
+      "candidate": "llm-b-concise",
+      "subset": "all",
+      "metrics": {
+        "judge_score": {
+          "n_cases": 100,
+          "baseline_mean": 0.4856,
+          "candidate_mean": 0.5256,
+          "difference": 0.04,
+          "ci_low": -0.0267,
+          "ci_high": 0.1089,
+          "significant": false
+        },
+        "checks_pass_rate": {
+          "n_cases": 100,
+          "baseline_mean": 1.0,
+          "candidate_mean": 1.0,
+          "difference": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "significant": false
+        },
+        "latency_ms": {
+          "n_cases": 100,
+          "baseline_mean": 1027.5682,
+          "candidate_mean": 1098.0724,
+          "difference": 70.5042,
+          "ci_low": -193.8188,
+          "ci_high": 282.4233,
+          "significant": false
+        },
+        "cost_usd": {
+          "n_cases": 100,
+          "baseline_mean": 0.0,
+          "candidate_mean": 0.0,
+          "difference": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "significant": false
+        }
+      }
+    },
+    {
+      "key": "rag-a-kb",
+      "question": "RAG vs no RAG, knowledge-base questions (model A)",
+      "baseline": "llm-a-baseline",
+      "candidate": "rag-a-baseline",
+      "subset": "kb",
+      "metrics": {
+        "judge_score": {
+          "n_cases": 70,
+          "baseline_mean": 0.3175,
+          "candidate_mean": 0.9524,
+          "difference": 0.6349,
+          "ci_low": 0.581,
+          "ci_high": 0.6857,
+          "significant": true
+        },
+        "checks_pass_rate": {
+          "n_cases": 70,
+          "baseline_mean": 0.3381,
+          "candidate_mean": 1.0,
+          "difference": 0.6619,
+          "ci_low": 0.5667,
+          "ci_high": 0.7524,
+          "significant": true
+        },
+        "latency_ms": {
+          "n_cases": 70,
+          "baseline_mean": 3691.6736,
+          "candidate_mean": 46708.9473,
+          "difference": 43017.2737,
+          "ci_low": 38884.8527,
+          "ci_high": 47734.0664,
+          "significant": true
+        },
+        "cost_usd": {
+          "n_cases": 70,
+          "baseline_mean": 0.0,
+          "candidate_mean": 0.0,
+          "difference": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "significant": false
+        }
+      }
+    },
+    {
+      "key": "rag-a-general",
+      "question": "RAG vs no RAG, general questions (model A)",
+      "baseline": "llm-a-baseline",
+      "candidate": "rag-a-baseline",
+      "subset": "general",
+      "metrics": {
+        "judge_score": {
+          "n_cases": 30,
+          "baseline_mean": 1.0,
+          "candidate_mean": 0.3333,
+          "difference": -0.6667,
+          "ci_low": -0.6667,
+          "ci_high": -0.6667,
+          "significant": true
+        },
+        "checks_pass_rate": {
+          "n_cases": 30,
+          "baseline_mean": 0.9778,
+          "candidate_mean": 1.0,
+          "difference": 0.0222,
+          "ci_low": 0.0,
+          "ci_high": 0.0667,
+          "significant": false
+        },
+        "latency_ms": {
+          "n_cases": 30,
+          "baseline_mean": 1017.7179,
+          "candidate_mean": 95844.7863,
+          "difference": 94827.0684,
+          "ci_low": 80891.6043,
+          "ci_high": 109833.8648,
+          "significant": true
+        },
+        "cost_usd": {
+          "n_cases": 30,
+          "baseline_mean": 0.0,
+          "candidate_mean": 0.0,
+          "difference": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "significant": false
+        }
+      }
+    },
+    {
+      "key": "rag-b-kb",
+      "question": "RAG vs no RAG, knowledge-base questions (model B)",
+      "baseline": "llm-b-baseline",
+      "candidate": "rag-b-baseline",
+      "subset": "kb",
+      "metrics": {
+        "judge_score": {
+          "n_cases": 70,
+          "baseline_mean": 0.2532,
+          "candidate_mean": 0.9667,
+          "difference": 0.7135,
+          "ci_low": 0.6254,
+          "ci_high": 0.7952,
+          "significant": true
+        },
+        "checks_pass_rate": {
+          "n_cases": 70,
+          "baseline_mean": 0.1714,
+          "candidate_mean": 1.0,
+          "difference": 0.8286,
+          "ci_low": 0.7476,
+          "ci_high": 0.9048,
+          "significant": true
+        },
+        "latency_ms": {
+          "n_cases": 70,
+          "baseline_mean": 7344.8259,
+          "candidate_mean": 55187.1966,
+          "difference": 47842.3708,
+          "ci_low": 43647.1261,
+          "ci_high": 52190.4849,
+          "significant": true
+        },
+        "cost_usd": {
+          "n_cases": 70,
+          "baseline_mean": 0.0,
+          "candidate_mean": 0.0,
+          "difference": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "significant": false
+        }
+      }
+    },
+    {
+      "key": "rag-b-general",
+      "question": "RAG vs no RAG, general questions (model B)",
+      "baseline": "llm-b-baseline",
+      "candidate": "rag-b-baseline",
+      "subset": "general",
+      "metrics": {
+        "judge_score": {
+          "n_cases": 30,
+          "baseline_mean": 1.0,
+          "candidate_mean": 0.3333,
+          "difference": -0.6667,
+          "ci_low": -0.6667,
+          "ci_high": -0.6667,
+          "significant": true
+        },
+        "checks_pass_rate": {
+          "n_cases": 30,
+          "baseline_mean": 1.0,
+          "candidate_mean": 1.0,
+          "difference": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "significant": false
+        },
+        "latency_ms": {
+          "n_cases": 30,
+          "baseline_mean": 6309.6326,
+          "candidate_mean": 69259.8676,
+          "difference": 62950.2351,
+          "ci_low": 52931.6117,
+          "ci_high": 74495.3473,
+          "significant": true
+        },
+        "cost_usd": {
+          "n_cases": 30,
+          "baseline_mean": 0.0,
+          "candidate_mean": 0.0,
+          "difference": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "significant": false
+        }
+      }
+    }
+  ],
+  "calibration": {
+    "rubric": "case-study-judge",
+    "classes": [
+      "correct",
+      "partial",
+      "incorrect"
+    ],
+    "versions": [
+      {
+        "version": 1,
+        "note": "Platform default criteria.",
+        "criteria": [
+          "correctness",
+          "completeness",
+          "no_hallucination"
+        ],
+        "judged_results": 100,
+        "judge_vs_human": {
+          "n": 30,
+          "percent": 0.4,
+          "kappa": 0.009174311926605562,
+          "matrix": [
+            [
+              5,
+              10,
+              0
+            ],
+            [
+              3,
+              7,
+              1
+            ],
+            [
+              0,
+              4,
+              0
+            ]
+          ]
+        },
+        "retest": {
+          "n": 10,
+          "percent": 0.4,
+          "kappa": 0.11764705882352945,
+          "matrix": [
+            [
+              1,
+              0,
+              1
+            ],
+            [
+              3,
+              3,
+              0
+            ],
+            [
+              2,
+              0,
+              0
+            ]
+          ]
+        }
+      },
+      {
+        "version": 2,
+        "note": "Single-fact references: drop completeness, correctness weighs double.",
+        "criteria": [
+          "correctness",
+          "no_hallucination"
+        ],
+        "judged_results": 1797,
+        "judge_vs_human": {
+          "n": 30,
+          "percent": 0.5,
+          "kappa": 0.13793103448275862,
+          "matrix": [
+            [
+              10,
+              11,
+              0
+            ],
+            [
+              2,
+              5,
+              0
+            ],
+            [
+              0,
+              2,
+              0
+            ]
+          ]
+        },
+        "retest": {
+          "n": 10,
+          "percent": 0.6,
+          "kappa": 0.0,
+          "matrix": [
+            [
+              6,
+              3,
+              1
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  "limitations": [
+    "The knowledge base describes a fictional company written for this study, so models cannot know it from pre-training: the RAG advantage on those questions is large by construction and says little about RAG on real, partly known domains.",
+    "One author wrote the cases, reference answers, prompts and rubrics; there is no independent review of the dataset.",
+    "Scores come from an LLM judge. Its agreement with human labels is shown per rubric version; the human labels come from a single annotator, so they measure agreement with one person, not with a consensus.",
+    "Confidence intervals bootstrap over these cases (paired by case for comparisons). They assume the cases are representative of the questions that matter; with about 100 cases, small differences are not detectable.",
+    "Only small free-tier or local models were used, at one temperature; results do not transfer to other models, settings or providers.",
+    "Latency depends on the provider's load and rate limiting at run time, and free tiers report no cost (0 USD), so cost comparisons are not meaningful here.",
+    "Reranking used the offline lexical reranker (term overlap), not a cross-encoder."
+  ],
+  "findings": [
+    "Concise vs baseline prompt (model A): judge score 0.49 vs 0.52, difference -0.04 (95% CI -0.10 to 0.03, 100 paired cases): not significant (the interval includes 0).",
+    "Concise vs baseline prompt (model A): check pass rate 100% vs 53%, difference +47% (95% CI 38% to 56%, 100 paired cases): a significant difference.",
+    "Concise vs baseline prompt (model B): judge score 0.53 vs 0.48, difference +0.05 (95% CI -0.03 to 0.13, 100 paired cases): not significant (the interval includes 0).",
+    "Concise vs baseline prompt (model B): check pass rate 100% vs 42%, difference +58% (95% CI 49% to 67%, 100 paired cases): a significant difference.",
+    "Model B vs model A (baseline prompt): judge score 0.48 vs 0.52, difference -0.04 (95% CI -0.10 to 0.01, 100 paired cases): not significant (the interval includes 0).",
+    "Model B vs model A (concise prompt): judge score 0.53 vs 0.49, difference +0.04 (95% CI -0.03 to 0.11, 100 paired cases): not significant (the interval includes 0).",
+    "RAG vs no RAG, knowledge-base questions (model A): judge score 0.95 vs 0.32, difference +0.63 (95% CI 0.58 to 0.69, 70 paired cases): a significant difference.",
+    "RAG vs no RAG, knowledge-base questions (model A): latency (s) 46.71 vs 3.69, difference +43.02 (95% CI 38.88 to 47.73, 70 paired cases): a significant difference.",
+    "RAG vs no RAG, general questions (model A): judge score 0.33 vs 1.00, difference -0.67 (95% CI -0.67 to -0.67, 30 paired cases): a significant difference.",
+    "RAG vs no RAG, general questions (model A): latency (s) 95.84 vs 1.02, difference +94.83 (95% CI 80.89 to 109.83, 30 paired cases): a significant difference.",
+    "RAG vs no RAG, knowledge-base questions (model B): judge score 0.97 vs 0.25, difference +0.71 (95% CI 0.63 to 0.80, 70 paired cases): a significant difference.",
+    "RAG vs no RAG, knowledge-base questions (model B): latency (s) 55.19 vs 7.34, difference +47.84 (95% CI 43.65 to 52.19, 70 paired cases): a significant difference.",
+    "RAG vs no RAG, general questions (model B): judge score 0.33 vs 1.00, difference -0.67 (95% CI -0.67 to -0.67, 30 paired cases): a significant difference.",
+    "RAG vs no RAG, general questions (model B): latency (s) 69.26 vs 6.31, difference +62.95 (95% CI 52.93 to 74.50, 30 paired cases): a significant difference.",
+    "Model B · baseline prompt · RAG: the judge returned no valid verdict for 3 results; they have no judge score.",
+    "Rubric v1: judge and human agree on 40% of 30 labelled results (Cohen's kappa 0.01, slight).",
+    "Rubric v2: judge and human agree on 50% of 30 labelled results (Cohen's kappa 0.14, slight)."
+  ]
+}

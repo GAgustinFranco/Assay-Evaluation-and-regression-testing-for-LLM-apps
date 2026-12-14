@@ -65,6 +65,9 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-2.5-flash"
     gemini_embed_model: str = "gemini-embedding-001"
     gemini_rpm: float = Field(default=10, ge=0)
+    # Thinking models (Gemma 4, Gemini 3) count their reasoning inside maxOutputTokens, so a small
+    # budget can leave no answer. "minimal" makes them answer directly; None = model default.
+    gemini_thinking_level: Literal["minimal", "low", "medium", "high"] | None = None
 
     groq_api_key: SecretStr | None = None
     groq_base_url: str = "https://api.groq.com/openai/v1"

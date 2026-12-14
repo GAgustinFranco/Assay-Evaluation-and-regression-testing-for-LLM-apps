@@ -20,13 +20,20 @@ class GeminiProvider:
     name = "gemini"
 
     def __init__(
-        self, transport: HttpTransport, *, api_key: str, model: str, embed_model: str
+        self,
+        transport: HttpTransport,
+        *,
+        api_key: str,
+        model: str,
+        embed_model: str,
+        thinking_level: str | None = None,
     ) -> None:
         self._http = transport
         # Sent as a header, never in the URL, so it cannot leak into logs or error messages.
         self._headers = {"x-goog-api-key": api_key}
         self.model = model
         self.embed_model = embed_model
+        self._thinking_level = thinking_level
 
     async def generate(
         self,
@@ -45,6 +52,9 @@ class GeminiProvider:
         except (KeyError, IndexError, TypeError) as exc:
             # No candidates usually means the prompt was blocked by safety filters.
             raise ProviderError(self.name, "response has no candidate text") from exc
+        if not text and body["candidates"][0].get("finishReason") == "MAX_TOKENS":
+            # A thinking model spent the whole budget reasoning: fail visibly, never judge "".
+            raise ProviderError(self.name, "no answer: reasoning used the whole max_tokens budget")
         return self._generation(body.get("usageMetadata") or {}, prompt, text, latency_ms)
 
     async def stream(
@@ -87,6 +97,8 @@ class GeminiProvider:
         config: dict[str, Any] = {"temperature": temperature}
         if max_tokens is not None:
             config["maxOutputTokens"] = max_tokens
+        if self._thinking_level:
+            config["thinkingConfig"] = {"thinkingLevel": self._thinking_level}
         payload: dict[str, Any] = {
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "generationConfig": config,
@@ -97,8 +109,10 @@ class GeminiProvider:
 
     @staticmethod
     def _candidate_text(body: dict[str, Any]) -> str:
+        # Thinking models (e.g. Gemma 4) also return their reasoning as parts flagged
+        # `"thought": true`; only the other parts are the answer.
         parts = body["candidates"][0]["content"]["parts"]
-        return "".join(part.get("text", "") for part in parts)
+        return "".join(part.get("text", "") for part in parts if not part.get("thought"))
 
     def _generation(
         self, usage: dict[str, Any], prompt: str, text: str, latency_ms: float

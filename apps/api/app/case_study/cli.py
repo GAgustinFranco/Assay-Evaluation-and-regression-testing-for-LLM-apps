@@ -43,6 +43,7 @@ class Options:
     out: Path = DEFAULT_OUT
     concurrency: int = 2
     max_attempts: int = 4
+    max_jobs: int | None = None  # per run slot; None = all pending jobs
     fresh: bool = False
     only: tuple[str, ...] = ()  # slot keys; empty = all
 
@@ -105,6 +106,7 @@ async def run_case_study(settings: Settings, config: Config, options: Options) -
                         rag_target=rag_target,
                         concurrency=options.concurrency,
                         max_attempts=options.max_attempts,
+                        max_jobs=options.max_jobs,
                     )
                     logger.info("%s: executed %d jobs", slot.key, executed)
         async with sessionmaker() as session:
@@ -142,6 +144,9 @@ def parse_args(argv: list[str] | None = None) -> tuple[Config, Options]:
     parser.add_argument("--limit", type=int, help="Use N evenly spaced cases (smoke run).")
     parser.add_argument("--concurrency", type=int, default=2)
     parser.add_argument("--max-attempts", type=int, default=4)
+    parser.add_argument(
+        "--max-jobs", type=int, help="Execute at most N jobs per run (split a run across days)."
+    )
     parser.add_argument("--fresh", action="store_true", help="New runs even if finished ones exist")
     parser.add_argument("--only", nargs="*", default=[], help="Slot keys to execute")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
@@ -163,6 +168,7 @@ def parse_args(argv: list[str] | None = None) -> tuple[Config, Options]:
         out=args.out,
         concurrency=args.concurrency,
         max_attempts=args.max_attempts,
+        max_jobs=args.max_jobs,
         fresh=args.fresh,
         only=tuple(args.only),
     )

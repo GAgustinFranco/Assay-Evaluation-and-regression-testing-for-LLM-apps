@@ -109,6 +109,43 @@ async def test_gemini_generate_sends_key_in_header_and_tracks_cost() -> None:
     assert gen.cost_usd > 0
 
 
+async def test_gemini_drops_thought_parts_of_thinking_models() -> None:
+    parts = [{"text": "* The user asks 2+2...", "thought": True}, {"text": "Four"}]
+    rec = Recorder(httpx.Response(200, json={"candidates": [{"content": {"parts": parts}}]}))
+    transport, _ = make_transport("gemini", rec)
+    provider = GeminiProvider(transport, api_key="k", model="gemma-4-31b-it", embed_model="e")
+
+    gen = await provider.generate("What is 2+2?")
+
+    assert gen.text == "Four"
+
+
+async def test_gemini_sends_thinking_level_and_fails_when_reasoning_eats_the_budget() -> None:
+    only_thoughts = {
+        "candidates": [
+            {"content": {"parts": [{"text": "...", "thought": True}]}, "finishReason": "MAX_TOKENS"}
+        ]
+    }
+    rec = Recorder(httpx.Response(200, json=only_thoughts))
+    transport, _ = make_transport("gemini", rec)
+    provider = GeminiProvider(
+        transport,
+        api_key="k",
+        model="gemma-4-26b-a4b-it",
+        embed_model="e",
+        thinking_level="minimal",
+    )
+
+    with pytest.raises(ProviderError, match="reasoning used the whole max_tokens budget"):
+        await provider.generate("Explain", max_tokens=50)
+
+    assert rec.body()["generationConfig"] == {
+        "temperature": 0.0,
+        "maxOutputTokens": 50,
+        "thinkingConfig": {"thinkingLevel": "minimal"},
+    }
+
+
 async def test_gemini_embed_batches_texts() -> None:
     rec = Recorder(
         httpx.Response(200, json={"embeddings": [{"values": [1, 0]}, {"values": [0, 1]}]})
