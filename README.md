@@ -90,12 +90,36 @@ Development without Docker for the apps: `uv sync && uv run pytest` in `apps/api
 
 ## Results
 
-The case study (100 questions about a fictional company plus general knowledge; 2 models x 2 prompts,
-RAG vs no RAG, 3 repetitions, judge calibrated against blind human labels) is built and tested
-end to end with the fake provider, but **has not yet been run with real models**, so there are no
-real numbers to report here yet. When it is run, the report is committed as
-`apps/web/content/case-study.json` and rendered at `/case-study` with confidence intervals,
-paired comparisons, calibration and stated limitations. Until then the page says so.
+Real case study, run in December 2026 on the Google AI Studio free tier (zero spend). There are 100 cases:
+70 about a fictional e-bike company that only the RAG knowledge base describes, and 30 general-knowledge
+questions. Each case ran 3 times at temperature 0.7, giving 1,900 results, all of which succeeded. Model A
+is `gemma-4-26b-a4b-it` and model B is `gemini-3.1-flash-lite`. The judge is `gemma-4-31b-it`, and
+embeddings come from `gemini-embedding-001`. The full report, with every interval, is at `/case-study`
+([content](apps/web/content/case-study.json)). Brackets below are 95% bootstrap CIs of the paired
+difference.
+
+- **RAG on knowledge-base questions:** the judge score rises from 0.32 to 0.95 for model A [+0.58, +0.69]
+  and from 0.25 to 0.97 for model B [+0.63, +0.80]. This is large by construction, because the company is
+  fictional. It costs ~40-50 s more per answer on free-tier latency.
+- **RAG on general questions:** the score falls from 1.00 to 0.33 for both models. The grounded pipeline
+  refuses to answer what is not in the knowledge base. This is a real design flaw the eval surfaced; a
+  router or fallback to the bare model is the obvious fix.
+- **Concise prompt vs baseline:** no significant change in judge score (A [-0.10, +0.03], B [-0.03, +0.13]).
+  The deterministic format checks pass 100% of the time with the concise prompt, against 53% (A) and 42% (B)
+  with the baseline.
+- **Model B vs model A:** no significant difference with either prompt ([-0.10, +0.01] and [-0.03, +0.11]).
+- **Judge calibration fails:** on 30 blind human labels per rubric version, the judge agreed with the
+  human 40% of the time on rubric v1 (Cohen's kappa 0.01) and 50% on v2 (kappa 0.14), which is only
+  "slight" agreement. The human test-retest was also low (40% and 60% on 10 relabelled outputs each).
+  With one annotator and 3 classes, the judge scores above are **not validated**: they are useful for
+  relative comparisons inside this study, not as absolute quality.
+
+Caveats specific to this run:
+
+- All models come from one provider, and the judge belongs to the same family as model A.
+- Thinking models ran with `GEMINI_THINKING_LEVEL=minimal`.
+- Reranking was lexical.
+- Latency reflects free-tier load: about 10% of calls got a temporary 503 and were retried.
 
 ## Key decisions
 

@@ -52,6 +52,7 @@ def build_provider(name: ProviderName, settings: Settings, *, model: str | None 
             api_key=_require_key(name, settings.gemini_api_key),
             model=model or settings.gemini_model,
             embed_model=settings.gemini_embed_model,
+            thinking_level=settings.gemini_thinking_level,
         )
     return GroqProvider(
         transport,

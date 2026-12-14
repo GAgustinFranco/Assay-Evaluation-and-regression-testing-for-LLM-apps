@@ -35,6 +35,13 @@ base) and 30 general-knowledge questions. Default: 3 repetitions, temperature 0.
    provider layer and then with a longer backoff (15 s, 30 s, 60 s...); results that still fail are stored as
    failed and reported. `--preset fake` gives an offline demo, clearly flagged on the page.
 
+   The published report used `--preset gemini`, which needs `GEMINI_API_KEY` and `EMBEDDING_PROVIDER=gemini`.
+   It also needs `GEMINI_THINKING_LEVEL=minimal`: thinking models count their reasoning inside `max_tokens`
+   and can otherwise return empty answers. Run it with `--concurrency 4`. Free daily quotas are small
+   (Flash Lite: 500 requests/day, and a RAG job uses about 3-5 of them), so split long runs with
+   `--only <slot>` and `--max-jobs N`. Run the same command the next day to continue. Write intermediate
+   reports elsewhere with `--out`.
+
 ## Calibrate the judge, then re-export
 
 Label a sample of results in **Review** (project "Case study"): some from `calibration-a-v1` (rubric v1) and

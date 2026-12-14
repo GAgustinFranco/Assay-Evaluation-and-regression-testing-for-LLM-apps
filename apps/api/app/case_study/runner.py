@@ -110,9 +110,14 @@ async def execute_pending(
     rag_target: RagTarget | None = None,
     concurrency: int = 2,
     max_attempts: int = 4,
+    max_jobs: int | None = None,
     sleep: Sleep = asyncio.sleep,
 ) -> int:
-    """Execute every (case, repetition) without a result; returns how many were executed."""
+    """Execute every (case, repetition) without a result; returns how many were executed.
+
+    `max_jobs` caps this call, so a run can be split across days to fit a free daily quota
+    (a call that hit the quota would store failed results instead).
+    """
     async with sessionmaker() as session:
         stored = set(
             await session.scalars(
@@ -124,7 +129,7 @@ async def execute_pending(
         for case in cases
         for repetition in range(repetitions)
         if idempotency_key(run_id, case.id, repetition) not in stored
-    ]
+    ][:max_jobs]  # a slice with None keeps every job
     # A semaphore caps how many jobs await a provider at once (the rate limiters still apply).
     semaphore = asyncio.Semaphore(concurrency)
 

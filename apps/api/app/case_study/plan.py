@@ -51,6 +51,14 @@ PRESETS: dict[str, Preset] = {
         models=(ModelRef("ollama", "llama3.2:3b"), ModelRef("ollama", "qwen2.5:3b")),
         judge=ModelRef("ollama", "qwen2.5:7b"),
     ),
+    # Google AI Studio free tier (2026-12): Gemma 4 has 14.4K requests/day, Flash Lite 500.
+    "gemini": Preset(
+        models=(
+            ModelRef("gemini", "gemma-4-26b-a4b-it"),
+            ModelRef("gemini", "gemini-3.1-flash-lite"),
+        ),
+        judge=ModelRef("gemini", "gemma-4-31b-it"),
+    ),
     "groq": Preset(
         models=(ModelRef("groq", "llama-3.1-8b-instant"), ModelRef("groq", "openai/gpt-oss-20b")),
         judge=ModelRef("groq", "llama-3.3-70b-versatile"),
