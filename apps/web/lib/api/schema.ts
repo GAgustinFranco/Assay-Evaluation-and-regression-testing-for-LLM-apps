@@ -2733,6 +2733,8 @@ export interface components {
             total_cases: number;
             /** Repetitions */
             repetitions: number;
+            /** Planned Repetitions */
+            planned_repetitions?: number | null;
             /** Checks */
             checks: (components["schemas"]["JsonCheck"] | components["schemas"]["ContainsCheck"] | components["schemas"]["NotContainsCheck"] | components["schemas"]["LengthCheck"] | components["schemas"]["RegexCheck"])[];
             /** Rubric Version Id */

@@ -136,6 +136,7 @@ class RunOut(BaseModel):
     max_tokens: int | None
     total_cases: int
     repetitions: int
+    planned_repetitions: int | None = None  # set when early stopping cut the run short (T27)
     checks: list[CheckSpec]
     rubric_version_id: uuid.UUID | None
     judge_provider: str | None

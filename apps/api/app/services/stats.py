@@ -143,3 +143,62 @@ def compare[K: Hashable](
         ci_low=low,
         ci_high=high,
     )
+
+
+@dataclass(frozen=True)
+class EarlyStop:
+    """When a run may stop adding repetitions (T27: cost-aware sampling).
+
+    Checked after each full round (every case has one more repetition). Stop when either:
+    - "ci_tight": the 95% CI half-width of `metric` is at most `max_half_width`; or
+    - "noise_negligible": the part of the uncertainty that repetitions *can* reduce is at most
+      `max_noise_se`. The bootstrap resamples cases, so its width is mostly between-case spread:
+      only more cases shrink that. Repetitions shrink only the model's own noise, whose standard
+      error on the mean is sqrt(mean within-case variance / repetitions / cases). Once that is
+      tiny (e.g. a model that answers the same way every time), more repetitions buy nothing.
+    """
+
+    metric: str = "judge_score"
+    max_half_width: float = 0.05
+    max_noise_se: float = 0.01
+    min_repetitions: int = 2
+
+    def __post_init__(self) -> None:
+        if self.min_repetitions < 1:
+            raise ValueError("min_repetitions must be at least 1")
+        if self.max_half_width < 0 or self.max_noise_se < 0:
+            raise ValueError("tolerances must not be negative")
+
+
+def repetition_noise_se[K: Hashable](per_case: Mapping[K, Sequence[float]]) -> float:
+    """Standard error that within-case noise adds to the mean of the per-case means.
+
+    Each case mean averages r_i noisy repetitions, so its noise variance is s_i^2 / r_i; the mean
+    of n case means has noise variance sum(s_i^2 / r_i) / n^2. Cases with one repetition give
+    no variance estimate and are skipped (call this after at least two rounds)."""
+    terms = [float(np.var(vals, ddof=1)) / len(vals) for vals in per_case.values() if len(vals) > 1]
+    if not terms:
+        return float("inf")  # unknown noise: never a reason to stop
+    return float(np.sqrt(np.mean(terms) / len(terms)))
+
+
+def stop_reason[K: Hashable](
+    per_case: Mapping[K, Sequence[float]],
+    rule: EarlyStop,
+    *,
+    rounds_done: int,
+    seed: int | None = 0,
+    n_resamples: int = DEFAULT_RESAMPLES,
+) -> str | None:
+    """Why the run can stop after `rounds_done` rounds ("ci_tight" / "noise_negligible"), or None
+    to keep sampling. Never stops before `rule.min_repetitions` or without any value."""
+    if rounds_done < rule.min_repetitions:
+        return None
+    summary = summarize(per_case, seed=seed, n_resamples=n_resamples)
+    if summary is None:
+        return None
+    if (summary.ci_high - summary.ci_low) / 2.0 <= rule.max_half_width:
+        return "ci_tight"
+    if repetition_noise_se(per_case) <= rule.max_noise_se:
+        return "noise_negligible"
+    return None

@@ -177,8 +177,15 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
     (600 results, 2 failed on 503s). General questions 0.33 -> 1.00 for both models, knowledge-base
     questions unchanged (A -0.002 [-0.005, 0], B 0.00), routing 100% correct.
 
-- [ ] **T27 [opt] Early stopping** (`feat/t27-early-stopping`) — Cost-aware sampling: stop repetitions once the
+- [x] **T27 [opt] Early stopping** (`feat/t27-early-stopping`) — Cost-aware sampling: stop repetitions once the
   CI is tight enough.
+  - Done when: a pure, tested stopping rule stops after a full round of repetitions (never before a minimum)
+    when the metric's 95% CI half-width is within a tolerance, or when the noise repetitions can still remove
+    (within-case standard error) is negligible; the case-study runner (`--early-stop`) executes rounds, cuts
+    the run to the rounds done, records `planned_repetitions` (migration, API, report) and stays resumable
+    with `--max-jobs`; offline tests cover stopping, not stopping and resuming.
+  - Status: done offline with the fake provider; not yet measured on a real free-tier run. Queue-based API runs
+    still enqueue every repetition at once.
 
 - [ ] **T28 [opt] HNSW indexes** (`feat/t28-hnsw-indexes`) — Approximate nearest-neighbour indexes per
   embedding model instead of an exact scan.

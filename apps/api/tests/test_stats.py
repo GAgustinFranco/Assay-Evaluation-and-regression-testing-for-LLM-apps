@@ -77,3 +77,44 @@ def test_significance_means_the_interval_excludes_zero(
 ) -> None:
     result = Comparison(2, 0.5, 0.6, 0.1, low, high)
     assert result.significant is significant
+
+
+# --- Early stopping (T27). With the min/max stand-in, the CI half-width is (max - min) / 2. ---
+
+
+def test_early_stop_never_stops_before_min_repetitions() -> None:
+    tight = {"a": [0.8], "b": [0.8]}
+    rule = stats.EarlyStop(min_repetitions=2)
+    assert stats.stop_reason(tight, rule, rounds_done=1) is None
+    assert stats.stop_reason({}, rule, rounds_done=5) is None  # no values: keep sampling
+
+
+def test_early_stop_when_the_ci_is_tight() -> None:
+    per_case = {"a": [0.8, 0.7], "b": [0.85, 0.85]}  # case means 0.75, 0.85: half-width 0.05
+    rule = stats.EarlyStop(max_half_width=0.05, max_noise_se=0.0)
+    assert stats.stop_reason(per_case, rule, rounds_done=2) == "ci_tight"
+
+
+def test_early_stop_when_repetitions_cannot_shrink_the_ci() -> None:
+    # Wide CI (one easy and one hard case), but each case answers the same way every time:
+    # only more cases would narrow it, so more repetitions are wasted quota.
+    per_case = {"easy": [1.0, 1.0], "hard": [0.0, 0.0]}
+    assert stats.stop_reason(per_case, stats.EarlyStop(), rounds_done=2) == "noise_negligible"
+
+
+def test_early_stop_keeps_sampling_a_wide_and_noisy_metric() -> None:
+    per_case = {"a": [0.0, 1.0], "b": [1.0, 1.0], "c": [0.0, 0.0]}
+    # Noise SE: variances [0.5, 0, 0] / 2 repetitions -> mean 0.0833 over 3 cases -> sqrt = 0.167.
+    assert stats.repetition_noise_se(per_case) == pytest.approx(0.1667, abs=1e-3)
+    assert stats.stop_reason(per_case, stats.EarlyStop(), rounds_done=2) is None
+
+
+def test_repetition_noise_is_unknown_with_one_repetition() -> None:
+    assert stats.repetition_noise_se({"a": [1.0], "b": [0.0]}) == float("inf")
+
+
+def test_early_stop_rejects_invalid_settings() -> None:
+    with pytest.raises(ValueError):
+        stats.EarlyStop(min_repetitions=0)
+    with pytest.raises(ValueError):
+        stats.EarlyStop(max_half_width=-0.1)

@@ -27,6 +27,7 @@ from app.providers.base import Generation, ProviderError, StreamEvent
 from app.providers.fake import FakeProvider
 from app.services.prompts import extract_variables
 from app.services.runs import CASE_VARIABLES
+from app.services.stats import EarlyStop
 from tests.conftest import register
 
 EMAIL = "owner@example.com"
@@ -144,6 +145,13 @@ def test_parse_args_gemini_preset_and_max_jobs() -> None:
     assert config.route_threshold == PRESETS["gemini"].route_threshold
     config, _ = parse_args(["run", "--email", EMAIL, "--route-threshold", "0.61"])
     assert config.route_threshold == 0.61
+
+
+def test_parse_args_early_stop_is_off_unless_asked() -> None:
+    _, options = parse_args(["run", "--email", EMAIL])
+    assert options.early_stop is None
+    _, options = parse_args(["run", "--email", EMAIL, "--early-stop", "--stop-half-width", "0.03"])
+    assert options.early_stop == EarlyStop(max_half_width=0.03)
 
 
 def test_real_presets_refuse_fake_embeddings_and_a_self_judging_model() -> None:
@@ -401,3 +409,58 @@ async def test_execute_pending_max_jobs_splits_a_run_across_calls(
     async with db_app.state.sessionmaker() as session:
         stored = await session.get(Run, run.id)
         assert second == 1 and stored is not None and stored.status is RunStatus.COMPLETED
+
+
+async def _three_repetition_run(db_app: FastAPI) -> tuple[Run, list[Any]]:
+    config = fake_config(limit=2, repetitions=3)
+    async with db_app.state.sessionmaker() as session:
+        seeded = await seed(
+            session,
+            email=EMAIL,
+            project_name=config.project_name,
+            dataset_name=config.dataset_name,
+            cases=select_cases(build_cases(), 2),
+            embedder=FakeProvider(),
+        )
+        return await ensure_run(session, seeded, run_slots(config)[0], config)
+
+
+async def test_early_stop_cuts_the_run_once_more_repetitions_cannot_help(
+    db_app: FastAPI, owner: dict[str, Any]
+) -> None:
+    run, cases = await _three_repetition_run(db_app)
+    getter: Callable[[str, str], Any] = lambda _name, model: FakeProvider(model=model)  # noqa: E731
+    # Fake answers are the same on every repetition, so the checks are too: zero repetition noise.
+    # (The fake judge returns no valid verdict, so the rule watches the checks instead.)
+    executed = await execute_pending(
+        db_app.state.sessionmaker,
+        getter,
+        run.id,
+        3,
+        cases,
+        early_stop=EarlyStop(metric="checks_pass_rate"),
+    )
+    assert executed == 4  # 2 cases x 2 rounds instead of 2 x 3
+    async with db_app.state.sessionmaker() as session:
+        stored = await session.get(Run, run.id)
+        assert stored is not None and stored.status is RunStatus.COMPLETED
+        assert (stored.repetitions, stored.planned_repetitions) == (2, 3)
+
+
+async def test_early_stop_resumes_across_calls_and_respects_min_repetitions(
+    db_app: FastAPI, owner: dict[str, Any]
+) -> None:
+    run, cases = await _three_repetition_run(db_app)
+    getter: Callable[[str, str], Any] = lambda _name, model: FakeProvider(model=model)  # noqa: E731
+    # The checks would allow a stop after round 2, but never before the last repetition here.
+    rule = EarlyStop(metric="checks_pass_rate", min_repetitions=3)
+    sessionmaker = db_app.state.sessionmaker
+    first = await execute_pending(
+        sessionmaker, getter, run.id, 3, cases, max_jobs=3, early_stop=rule
+    )
+    second = await execute_pending(sessionmaker, getter, run.id, 3, cases, early_stop=rule)
+    assert (first, second) == (3, 3)
+    async with sessionmaker() as session:
+        stored = await session.get(Run, run.id)
+        assert stored is not None and stored.status is RunStatus.COMPLETED
+        assert (stored.repetitions, stored.planned_repetitions) == (3, None)

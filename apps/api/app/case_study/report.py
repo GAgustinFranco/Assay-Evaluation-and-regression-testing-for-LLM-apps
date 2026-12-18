@@ -121,6 +121,7 @@ async def _run_entry(
         "target": slot.target.value,
         "rubric_version": version_numbers[slot.rubric],
         "repetitions": slot.repetitions,
+        "planned_repetitions": None,  # set when early stopping cut the run short (T27)
         "route_threshold": slot.route_threshold,
         "routing": None,
         "run_id": None,
@@ -133,6 +134,8 @@ async def _run_entry(
     }
     if run is None or values is None:
         return entry
+    entry["repetitions"] = run.repetitions
+    entry["planned_repetitions"] = run.planned_repetitions
     entry.update(
         run_id=str(run.id),
         status=run.status.value,

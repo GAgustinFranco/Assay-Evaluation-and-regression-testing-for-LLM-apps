@@ -31,6 +31,7 @@ from app.rag.rerank import build_reranker
 from app.rag.store import embedding_model
 from app.rag.target import PipelineRagTarget
 from app.services.datasets import CaseIn
+from app.services.stats import EarlyStop
 from app.worker import ProviderCache
 
 logger = logging.getLogger("app.case_study")
@@ -49,6 +50,7 @@ class Options:
     max_jobs: int | None = None  # per run slot; None = all pending jobs
     fresh: bool = False
     only: tuple[str, ...] = ()  # slot keys; empty = all
+    early_stop: EarlyStop | None = None  # T27; None = always run every repetition
 
 
 def select_cases(cases: list[CaseIn], limit: int | None) -> list[CaseIn]:
@@ -122,6 +124,7 @@ async def run_case_study(settings: Settings, config: Config, options: Options) -
                         concurrency=options.concurrency,
                         max_attempts=options.max_attempts,
                         max_jobs=options.max_jobs,
+                        early_stop=options.early_stop,
                     )
                     logger.info("%s: executed %d jobs", slot.key, executed)
         async with sessionmaker() as session:
@@ -169,6 +172,26 @@ def parse_args(argv: list[str] | None = None) -> tuple[Config, Options]:
         type=float,
         help="RAG router threshold for the router slots. Default: the preset's.",
     )
+    defaults = EarlyStop()
+    parser.add_argument(
+        "--early-stop",
+        action="store_true",
+        help="Stop a run's repetitions once its CI is tight enough (cost-aware sampling).",
+    )
+    parser.add_argument("--stop-metric", default=defaults.metric, help="Metric the rule watches.")
+    parser.add_argument(
+        "--stop-half-width",
+        type=float,
+        default=defaults.max_half_width,
+        help="Stop when the 95%% CI half-width is at most this.",
+    )
+    parser.add_argument(
+        "--stop-noise-se",
+        type=float,
+        default=defaults.max_noise_se,
+        help="Stop when repetition noise adds at most this standard error.",
+    )
+    parser.add_argument("--min-repetitions", type=int, default=defaults.min_repetitions)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     args = parser.parse_args(argv)
     preset = PRESETS[args.preset]
@@ -194,6 +217,16 @@ def parse_args(argv: list[str] | None = None) -> tuple[Config, Options]:
         max_jobs=args.max_jobs,
         fresh=args.fresh,
         only=tuple(args.only),
+        early_stop=(
+            EarlyStop(
+                metric=args.stop_metric,
+                max_half_width=args.stop_half_width,
+                max_noise_se=args.stop_noise_se,
+                min_repetitions=args.min_repetitions,
+            )
+            if args.early_stop
+            else None
+        ),
     )
     return config, options
 
