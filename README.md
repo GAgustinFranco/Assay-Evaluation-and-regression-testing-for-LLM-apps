@@ -102,8 +102,23 @@ difference.
   and from 0.25 to 0.97 for model B [+0.63, +0.80]. This is large by construction, because the company is
   fictional. It costs ~40-50 s more per answer on free-tier latency.
 - **RAG on general questions:** the score falls from 1.00 to 0.33 for both models. The grounded pipeline
-  refuses to answer what is not in the knowledge base. This is a real design flaw the eval surfaced; a
-  router or fallback to the bare model is the obvious fix.
+  refuses to answer what is not in the knowledge base. This is a real design flaw the eval surfaced; the
+  router below fixes it.
+- **Router fix (after vs before):** a `route` node embeds the question and compares its top cosine
+  similarity to the closest knowledge-base chunk with a threshold; below it, the question goes to the bare
+  model. On general questions the score rises from 0.33 to 1.00 for both models (+0.67 [+0.67, +0.67],
+  30 cases), and it now matches the no-RAG baseline (difference 0.00). On knowledge-base questions it
+  costs nothing: router vs plain RAG is -0.002 [-0.005, 0.000] for A and 0.00 [0.00, 0.00] for B, and
+  router vs no RAG keeps the gain (+0.63 [+0.58, +0.68] for A, +0.71 [+0.63, +0.80] for B). Routing was
+  perfect: no knowledge-base answer (210 for A, 208 for B) and every general answer (90 per model) went
+  to the bare model.
+  The threshold (0.62) was calibrated on 20 held-out questions not in the dataset: knowledge-base
+  similarities were 0.73-0.83 and general ones 0.43-0.51, so any value in the gap separates them. Router
+  runs: 600 results, 2 failed after repeated free-tier 503s and 4 had no valid judge verdict.
+  Trade-off: a similarity threshold costs no extra LLM call and is deterministic and testable, but it
+  depends on the embedding model and must be recalibrated when that changes. An LLM classifier would be
+  more semantic, but it adds a call per question and is nondeterministic. Router latency differences are
+  dominated by free-tier load and retries, so they are not a finding.
 - **Concise prompt vs baseline:** no significant change in judge score (A [-0.10, +0.03], B [-0.03, +0.13]).
   The deterministic format checks pass 100% of the time with the concise prompt, against 53% (A) and 42% (B)
   with the baseline.
@@ -141,7 +156,6 @@ Caveats specific to this run:
 
 ## What I'd do next
 
-- Run the case study on real free models, label a calibration sample and publish the report.
 - More annotators and inter-annotator agreement; active selection of which results to label.
 - Cost-aware sampling: stop repetitions early once the CI is tight enough.
 - Postgres checkpointer for agent sessions; HNSW indexes per embedding model.

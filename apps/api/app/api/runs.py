@@ -96,6 +96,13 @@ class RunCreate(BaseModel):
     rag_metrics: list[RagMetric] = Field(
         default_factory=list, description="RAG eval types to score (RAG target only)."
     )
+    rag_route_threshold: float | None = Field(
+        default=None,
+        ge=-1.0,
+        le=1.0,
+        description="Router: questions whose closest chunk has a lower cosine similarity go to "
+        "the bare model, without grounding. Default: no router.",
+    )
 
     @model_validator(mode="after")
     def _judge_needs_rubric(self) -> "RunCreate":
@@ -106,8 +113,12 @@ class RunCreate(BaseModel):
             raise ValueError("judge_model requires rubric_id or target 'rag'")
         if self.target is RunTarget.RAG and self.rag_collection_id is None:
             raise ValueError("target 'rag' requires rag_collection_id")
-        if self.target is RunTarget.LLM and (self.rag_collection_id or self.rag_metrics):
-            raise ValueError("rag_collection_id and rag_metrics require target 'rag'")
+        if self.target is RunTarget.LLM and (
+            self.rag_collection_id or self.rag_metrics or self.rag_route_threshold is not None
+        ):
+            raise ValueError(
+                "rag_collection_id, rag_metrics and rag_route_threshold require target 'rag'"
+            )
         return self
 
 
@@ -133,6 +144,7 @@ class RunOut(BaseModel):
     rag_collection_id: uuid.UUID | None = None
     rag_k: int | None = None
     rag_max_retries: int | None = None
+    rag_route_threshold: float | None = None
     rag_metrics: list[RagMetric] = []
     done_cases: int = 0
     failed_cases: int = 0
@@ -261,6 +273,7 @@ async def create_and_enqueue(
             rag_collection=rag_collection,
             rag_k=body.rag_k,
             rag_max_retries=body.rag_max_retries,
+            rag_route_threshold=body.rag_route_threshold,
             rag_metrics=body.rag_metrics,
         )
     except RunConfigError as exc:

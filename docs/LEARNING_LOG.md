@@ -196,3 +196,10 @@ interview question with a short answer.
 - `QUEUE_BACKEND=inline` runs jobs as asyncio tasks in the API (same `JobQueue` protocol), so one free service needs no Redis/worker.
 - Trade-off: in-process jobs are lost if the host sleeps or restarts, unlike ARQ + Redis; acceptable for a demo only.
 - Q: Why keep references to `asyncio.create_task` results? A: the loop holds tasks weakly; an unreferenced task can be garbage-collected mid-run.
+
+## T26 — RAG router
+- Concepts: route by the top cosine similarity between the question and the closest KB chunk; a threshold calibrated on
+  held-out questions (KB 0.73-0.83 vs general 0.43-0.51 -> 0.62); "before/after" as paired comparisons with bootstrap CIs.
+- Trade-off: a similarity threshold costs zero extra LLM calls and is deterministic and testable, but it depends on the
+  embedding model and must be recalibrated; an LLM classifier is more semantic but adds a call and is nondeterministic.
+- Q: How do you prove a fix didn't regress the old case? A: re-run both slices and require the CI on KB questions to stay ~0.

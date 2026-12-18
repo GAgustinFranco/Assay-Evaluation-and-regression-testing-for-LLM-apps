@@ -501,6 +501,13 @@ class AskRequest(BaseModel):
     k: int = Field(default=5, ge=1, le=20, description="Sources shown to the generator.")
     candidates: int = Field(default=30, ge=1, le=200, description="First-stage results per list.")
     max_retries: int = Field(default=MAX_RETRIES, ge=0, le=MAX_RETRIES)
+    route_threshold: float | None = Field(
+        default=None,
+        ge=-1.0,
+        le=1.0,
+        description="Router: below this top cosine similarity the bare model answers, without "
+        "grounding. Default: no router.",
+    )
 
 
 class CitationOut(BaseModel):
@@ -538,6 +545,8 @@ class RagQueryOut(BaseModel):
     grounded: bool
     verdict_reason: str
     attempts: int
+    route: str | None = None
+    top_similarity: float | None = None
     llm_provider: str
     llm_model: str
     judge_provider: str
@@ -594,7 +603,11 @@ async def ask(
                 exporter=exporter,
             )
             with trace_scope("rag.ask", key=f"rag-query:{query_id}"):
-                state = await pipeline.run(body.question, max_retries=body.max_retries)
+                state = await pipeline.run(
+                    body.question,
+                    max_retries=body.max_retries,
+                    route_threshold=body.route_threshold,
+                )
     finally:
         await llm.aclose()
         await judge.aclose()

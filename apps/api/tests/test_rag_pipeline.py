@@ -23,17 +23,21 @@ from app.observability.langfuse import LangfuseExporter
 from app.providers.base import Generation
 from app.providers.fake import FakeProvider
 from app.rag.pipeline import (
+    DIRECT_REASON,
     GENERATE_SYSTEM,
     REWRITE_SYSTEM,
     VERIFY_SYSTEM,
     Context,
     RagPipeline,
     RagState,
+    choose_route,
     clean_query,
     extract_citations,
     parse_groundedness,
+    to_records,
 )
 from app.rag.rerank import FakeReranker
+from app.rag.store import top_similarity
 from tests.conftest import register
 from tests.test_tenancy_api import _project
 
@@ -117,6 +121,8 @@ async def _run(
     *,
     max_retries: int = 2,
     exporter: LangfuseExporter | None = None,
+    question: str = "How long do refunds take?",
+    route_threshold: float | None = None,
 ) -> RagState:
     collection = await session.get(RagCollection, kb["id"])
     assert collection is not None
@@ -130,7 +136,7 @@ async def _run(
         k=2,
         exporter=exporter,
     )
-    return await pipeline.run("How long do refunds take?", max_retries=max_retries)
+    return await pipeline.run(question, max_retries=max_retries, route_threshold=route_threshold)
 
 
 def _llm(*answers: str) -> ScriptedProvider:
@@ -285,6 +291,106 @@ async def test_ask_endpoint_stores_per_node_traces(
     assert without_times(fetched.json()) == without_times(body)
     missing = await api.get(f"{kb['base']}/queries/{uuid.uuid4()}", headers=owner["headers"])
     assert missing.status_code == 404
+
+
+# ------------------------------------------------------------------------------ router (T26)
+# The fake embedder hashes the whole text, so only a question identical to a chunk is "close"
+# (similarity 1.0); any other text lands far away. That makes coverage deterministic offline.
+
+
+def test_choose_route_compares_the_top_similarity_with_the_threshold() -> None:
+    assert choose_route(0.8, 0.7) == "kb"
+    assert choose_route(0.7, 0.7) == "kb"  # reaching the threshold is enough
+    assert choose_route(0.69, 0.7) == "direct"
+    assert choose_route(None, -1.0) == "direct"  # an empty collection covers nothing
+
+
+async def test_top_similarity_finds_the_closest_chunk(
+    session: AsyncSession, kb: dict[str, Any]
+) -> None:
+    [vector] = (await FakeProvider().embed([CORPUS["shipping"]])).vectors
+    assert await top_similarity(session, kb["id"], vector) == pytest.approx(1.0)
+    assert await top_similarity(session, uuid.uuid4(), vector) is None
+
+
+async def test_router_sends_uncovered_questions_to_the_bare_model(
+    session: AsyncSession, kb: dict[str, Any]
+) -> None:
+    llm = ScriptedProvider({"": ["Paris."]})  # the direct call has no system prompt
+    judge = ScriptedProvider({VERIFY_SYSTEM: [GROUNDED]})
+
+    state = await _run(
+        session, kb, llm, judge, question="What is the capital of France?", route_threshold=0.9
+    )
+
+    assert state["route"] == "direct"
+    assert state["top_similarity"] is not None and state["top_similarity"] < 0.9
+    assert [s["node"] for s in state["steps"]] == ["route", "direct"]
+    assert state["answer"] == "Paris."
+    assert state["attempt"] == 1
+    assert state["grounded"] is False and state["verdict_reason"] == DIRECT_REASON
+    assert state["contexts"] == [] and state["citations"] == []
+    # One model call with the question as is, no rewrite and no groundedness check.
+    assert llm.calls == [("", "What is the capital of France?")]
+    assert judge.calls == []
+    route_step = state["steps"][0]
+    assert route_step["input"]["threshold"] == 0.9
+    assert route_step["output"]["route"] == "direct"
+
+
+async def test_router_keeps_covered_questions_on_the_grounded_path(
+    session: AsyncSession, kb: dict[str, Any]
+) -> None:
+    llm = _llm("Refunds are issued within 14 days [S1].")
+    judge = ScriptedProvider({VERIFY_SYSTEM: [GROUNDED]})
+
+    state = await _run(session, kb, llm, judge, question=CORPUS["refunds"], route_threshold=0.9)
+
+    assert state["route"] == "kb"
+    assert state["top_similarity"] == pytest.approx(1.0)
+    assert [s["node"] for s in state["steps"]] == ["route", *PASS]
+    assert state["grounded"] is True
+
+
+async def test_router_route_is_stored_in_the_trace(
+    session: AsyncSession, kb: dict[str, Any]
+) -> None:
+    llm, judge = ScriptedProvider({"": ["Paris."]}), ScriptedProvider({})
+    collection = await session.get(RagCollection, kb["id"])
+    assert collection is not None
+
+    routed = await _run(session, kb, llm, judge, question="Capital of France?", route_threshold=1.1)
+    query, rows = to_records(
+        routed, query_id=uuid.uuid4(), collection=collection, llm=llm, judge=judge
+    )
+    assert query.route == "direct" and query.top_similarity == routed["top_similarity"]
+    assert [row.node for row in rows] == ["route", "direct"]
+
+    plain = await _run(session, kb, _llm("No idea."), judge, max_retries=0)
+    query, _rows = to_records(
+        plain, query_id=uuid.uuid4(), collection=collection, llm=llm, judge=judge
+    )
+    assert query.route is None and query.top_similarity is None  # no router: as before T26
+
+
+async def test_ask_endpoint_accepts_a_route_threshold(
+    api: AsyncClient, owner: dict[str, Any], kb: dict[str, Any]
+) -> None:
+    response = await api.post(
+        f"{kb['base']}/ask",
+        json={"question": "Who painted the Mona Lisa?", "route_threshold": 0.9},
+        headers=owner["headers"],
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["route"] == "direct"
+    assert [s["node"] for s in body["steps"]] == ["route", "direct"]
+    too_high = await api.post(
+        f"{kb['base']}/ask",
+        json={"question": "x", "route_threshold": 1.5},
+        headers=owner["headers"],
+    )
+    assert too_high.status_code == 422
 
 
 async def test_ask_endpoint_is_tenant_scoped(api: AsyncClient, kb: dict[str, Any]) -> None:

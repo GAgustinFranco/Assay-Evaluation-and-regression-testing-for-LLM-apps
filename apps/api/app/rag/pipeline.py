@@ -4,6 +4,16 @@
                 ^                                           |
                 +------------- not grounded (max 2) --------+
 
+With a route threshold (T26), a router runs first:
+
+    START -> route --kb--> rewrite -> ... (as above)
+               |
+               +--direct--> direct -> END   (the bare model, no grounding or verify)
+
+The router embeds the question and compares the cosine similarity of the closest chunk with the
+threshold: below it, the knowledge base does not cover the question, and forcing a grounded
+answer would only produce "I don't know". It costs one embedding call and no LLM call.
+
 LangGraph only orchestrates: every node body is our own code. Model calls go through our
 provider layer (`Provider.generate`/`embed`), retrieval reuses T18's `first_stage`/`rerank`, and
 no LangChain model wrapper is involved. The eval engine, stats and calibration never import this
@@ -33,10 +43,13 @@ from app.models import RagCollection, RagQuery, RagTraceStep
 from app.observability.langfuse import LangfuseExporter
 from app.providers.base import Generation, Provider
 from app.rag.rerank import Reranker
-from app.rag.store import first_stage, load_chunks, rerank
+from app.rag.store import check_embedder, first_stage, load_chunks, rerank, top_similarity
 
 MAX_RETRIES = 2  # hard cap: at most 1 + MAX_RETRIES passes through the graph
 NODES_PER_PASS = 5
+ROUTER_NODES = 1  # the router runs once, before the first pass
+
+Route = Literal["kb", "direct"]
 
 REWRITE_SYSTEM = (
     "You turn a user's question into a short search query for a document retriever. "
@@ -52,6 +65,7 @@ VERIFY_SYSTEM = (
     'sources. Reply with JSON only: {"grounded": true|false, "reason": "<one sentence>"}.'
 )
 NO_SOURCES_ANSWER = "I don't know: no relevant sources were found in the collection."
+DIRECT_REASON = "Routed to the bare model: the knowledge base does not cover the question."
 
 
 class Context(TypedDict):
@@ -98,6 +112,9 @@ class RagState(TypedDict):
     invalid_markers: list[str]
     grounded: bool
     verdict_reason: str
+    route_threshold: float | None  # None: no router, every question takes the grounded path
+    route: Route | None
+    top_similarity: float | None
     # Annotated[..., reducer]: updates are appended (old + new), not replaced.
     steps: Annotated[list[Step], operator.add]
 
@@ -195,6 +212,17 @@ def parse_groundedness(reply: str) -> GroundednessVerdict:
         return GroundednessVerdict(grounded=False, reason=f"Unparseable verdict: {reply[:200]}")
 
 
+def choose_route(top_similarity: float | None, threshold: float) -> Route:
+    """The knowledge base covers the question when its closest chunk reaches the threshold.
+
+    An empty collection (no similarity at all) covers nothing."""
+    return "kb" if top_similarity is not None and top_similarity >= threshold else "direct"
+
+
+def next_after_route(state: RagState) -> Route:
+    return state["route"] or "kb"
+
+
 def next_after_verify(state: RagState) -> Literal["retry", "done"]:
     """The conditional edge: retry while not grounded and retries remain."""
     if state["grounded"] or state["attempt"] > state["max_retries"]:
@@ -217,14 +245,29 @@ class RagPipeline:
     candidates: int = 30
     exporter: LangfuseExporter | None = None
 
-    async def run(self, question: str, *, max_retries: int = MAX_RETRIES) -> RagState:
+    async def run(
+        self,
+        question: str,
+        *,
+        max_retries: int = MAX_RETRIES,
+        route_threshold: float | None = None,
+    ) -> RagState:
         graph = StateGraph(RagState)
         graph.add_node("rewrite", self._traced("rewrite", self._rewrite))
         graph.add_node("retrieve", self._traced("retrieve", self._retrieve))
         graph.add_node("rerank", self._traced("rerank", self._rerank))
         graph.add_node("generate", self._traced("generate", self._generate))
         graph.add_node("verify", self._traced("verify", self._verify))
-        graph.add_edge(START, "rewrite")
+        if route_threshold is None:
+            graph.add_edge(START, "rewrite")
+        else:
+            graph.add_node("route", self._traced("route", self._route))
+            graph.add_node("direct", self._traced("direct", self._direct))
+            graph.add_edge(START, "route")
+            graph.add_conditional_edges(
+                "route", next_after_route, {"kb": "rewrite", "direct": "direct"}
+            )
+            graph.add_edge("direct", END)
         graph.add_edge("rewrite", "retrieve")
         graph.add_edge("retrieve", "rerank")
         graph.add_edge("rerank", "generate")
@@ -244,10 +287,13 @@ class RagPipeline:
             invalid_markers=[],
             grounded=False,
             verdict_reason="",
+            route_threshold=route_threshold,
+            route=None,
+            top_similarity=None,
             steps=[],
         )
         # recursion_limit is LangGraph's own guard against runaway loops; ours is max_retries.
-        limit = NODES_PER_PASS * (retries + 1) + 1
+        limit = NODES_PER_PASS * (retries + 1) + ROUTER_NODES + 1
         final = await graph.compile().ainvoke(initial, config={"recursion_limit": limit})
         return cast(RagState, final)
 
@@ -280,6 +326,34 @@ class RagPipeline:
             return {**update, "steps": [step]}
 
         return node
+
+    async def _route(self, state: RagState) -> tuple[dict[str, Any], StepRecord]:
+        threshold = state["route_threshold"]
+        assert threshold is not None  # the node exists only when a threshold is set
+        check_embedder(self.collection, self.embedder)
+        vector = (await self.embedder.embed([state["question"]])).vectors[0]
+        similarity = await top_similarity(self.session, self.collection.id, vector)
+        route = choose_route(similarity, threshold)
+        return (
+            {"route": route, "top_similarity": similarity},
+            StepRecord(
+                input={"question": state["question"], "threshold": threshold},
+                output={"route": route, "top_similarity": similarity},
+            ),
+        )
+
+    async def _direct(self, state: RagState) -> tuple[dict[str, Any], StepRecord]:
+        """The question as is, to the bare model: what the "no RAG" target would answer."""
+        generation = await self.llm.generate(state["question"], temperature=0.0)
+        answer = generation.text.strip()
+        return (
+            {"attempt": 1, "answer": answer, "verdict_reason": DIRECT_REASON},
+            StepRecord(
+                input={"question": state["question"]},
+                output={"answer": answer},
+                generations=[generation],
+            ),
+        )
 
     async def _rewrite(self, state: RagState) -> tuple[dict[str, Any], StepRecord]:
         prompt = rewrite_prompt(state["question"], state["search_query"], state["verdict_reason"])
@@ -420,6 +494,8 @@ def to_records(
         grounded=state["grounded"],
         verdict_reason=state["verdict_reason"],
         attempts=state["attempt"],
+        route=state["route"],
+        top_similarity=state["top_similarity"],
         llm_provider=llm.name,
         llm_model=llm.model,
         judge_provider=judge.name,

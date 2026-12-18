@@ -96,20 +96,23 @@ async def create_run(
     rag_k: int = 5,
     rag_max_retries: int = 2,
     rag_metrics: Sequence[RagMetric] = (),
+    rag_route_threshold: float | None = None,
 ) -> tuple[Run, list[DatasetCase]]:
     """Add a queued run (not committed) and return it with the cases to enqueue.
 
     Each case must be enqueued once per repetition (0..repetitions-1). A RAG run (`target=rag`)
     answers over `rag_collection` and needs a judge: the pipeline verifies groundedness with it
-    and it scores the selected `rag_metrics`.
+    and it scores the selected `rag_metrics`. With `rag_route_threshold`, questions the
+    collection does not cover go to the bare model (T26 router).
     """
     if repetitions < 1:
         raise RunConfigError("repetitions must be at least 1")
     is_rag = target is RunTarget.RAG
     if is_rag and rag_collection is None:
         raise RunConfigError("a RAG run needs a collection")
-    if not is_rag and (rag_collection is not None or rag_metrics):
-        raise RunConfigError("a collection and RAG metrics require target 'rag'")
+    rag_only = rag_collection is not None or rag_metrics or rag_route_threshold is not None
+    if not is_rag and rag_only:
+        raise RunConfigError("a collection, RAG metrics or a route threshold need target 'rag'")
     if is_rag and rag_collection is not None and rag_collection.dimensions is None:
         raise RunConfigError("the RAG collection has no documents yet")
     uses_judge = rubric_version is not None or is_rag
@@ -151,6 +154,7 @@ async def create_run(
         rag_collection_id=rag_collection.id if is_rag and rag_collection else None,
         rag_k=rag_k if is_rag else None,
         rag_max_retries=rag_max_retries if is_rag else None,
+        rag_route_threshold=rag_route_threshold if is_rag else None,
         # dict.fromkeys drops duplicates and keeps the order (dicts are insertion-ordered).
         rag_metrics=[str(m) for m in dict.fromkeys(rag_metrics)],
         created_by_id=user_id,
@@ -327,6 +331,7 @@ async def _answer(
             max_retries=run.rag_max_retries if run.rag_max_retries is not None else 2,
             llm=llm,
             judge=get_provider(run.judge_provider, run.judge_model),
+            route_threshold=run.rag_route_threshold,
         ),
     )
     generation = Generation(

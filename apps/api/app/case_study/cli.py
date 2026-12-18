@@ -1,7 +1,9 @@
-"""Command line of the case study: `uv run python -m app.case_study <run|report> --email ...`.
+"""Command line of the case study: `uv run python -m app.case_study <command> --email ...`.
 
 `run` seeds (idempotently), executes the missing parts of every run and writes the report.
 `report` only rebuilds the report, e.g. after labelling results in the web Review queue.
+`route-scores` embeds held-out questions and prints the RAG router threshold they suggest (T26);
+it writes no report.
 Like the ARQ worker, this is a composition root: it builds providers and the RAG pipeline target
 and injects them into the eval engine.
 """
@@ -17,6 +19,7 @@ from typing import Any, Literal
 from app.case_study.data import build_cases
 from app.case_study.plan import PRESETS, Config, ModelRef, run_slots
 from app.case_study.report import build_report
+from app.case_study.routing import calibrate
 from app.case_study.runner import ensure_run, execute_pending
 from app.case_study.seed import seed
 from app.core.config import Settings, get_settings
@@ -38,7 +41,7 @@ DEFAULT_OUT = Path(__file__).resolve().parents[3] / "web" / "content" / "case-st
 
 @dataclass(frozen=True)
 class Options:
-    command: Literal["run", "report"]
+    command: Literal["run", "report", "route-scores"]
     email: str
     out: Path = DEFAULT_OUT
     concurrency: int = 2
@@ -86,6 +89,18 @@ async def run_case_study(settings: Settings, config: Config, options: Options) -
                 cases=select_cases(build_cases(), config.limit),
                 embedder=embedder,
             )
+        if options.command == "route-scores":
+            async with sessionmaker() as session:
+                scores = await calibrate(session, seeded.collection, embedder)
+            result = {
+                "embedding": f"{embedder.name}:{embedding_model(embedder)}",
+                "kb": [round(score, 4) for score in scores.kb],
+                "general": [round(score, 4) for score in scores.general],
+                "suggested_threshold": round(scores.threshold, 4),
+                "calibration_accuracy": scores.accuracy,
+            }
+            print(json.dumps(result, indent=2))
+            return result
         slots = run_slots(config)
         if options.command == "run":
             for slot in slots:
@@ -131,7 +146,7 @@ async def run_case_study(settings: Settings, config: Config, options: Options) -
 
 def parse_args(argv: list[str] | None = None) -> tuple[Config, Options]:
     parser = argparse.ArgumentParser(prog="python -m app.case_study", description=__doc__)
-    parser.add_argument("command", choices=("run", "report"))
+    parser.add_argument("command", choices=("run", "report", "route-scores"))
     parser.add_argument("--email", required=True, help="Existing user; owns the project.")
     parser.add_argument("--preset", choices=sorted(PRESETS), default="fake")
     parser.add_argument("--model-a", type=ModelRef.parse, help="provider:model override")
@@ -149,6 +164,11 @@ def parse_args(argv: list[str] | None = None) -> tuple[Config, Options]:
     )
     parser.add_argument("--fresh", action="store_true", help="New runs even if finished ones exist")
     parser.add_argument("--only", nargs="*", default=[], help="Slot keys to execute")
+    parser.add_argument(
+        "--route-threshold",
+        type=float,
+        help="RAG router threshold for the router slots. Default: the preset's.",
+    )
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     args = parser.parse_args(argv)
     preset = PRESETS[args.preset]
@@ -161,6 +181,9 @@ def parse_args(argv: list[str] | None = None) -> tuple[Config, Options]:
         temperature=args.temperature,
         max_tokens=args.max_tokens,
         limit=args.limit,
+        route_threshold=(
+            args.route_threshold if args.route_threshold is not None else preset.route_threshold
+        ),
     )
     options = Options(
         command=args.command,

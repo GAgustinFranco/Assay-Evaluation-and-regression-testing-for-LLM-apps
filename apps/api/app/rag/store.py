@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
-from sqlalchemy import Float, Uuid, bindparam, cast, select, text
+from sqlalchemy import Float, Uuid, bindparam, cast, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import RagChunk, RagCollection, RagDocument
@@ -144,6 +144,35 @@ async def vector_search(
     similarity = matrix @ query / np.where(norms == 0, 1.0, norms)
     order = np.argsort(-similarity, kind="stable")[:limit]
     return [rows[i].id for i in order]
+
+
+async def top_similarity(
+    session: AsyncSession, collection_id: uuid.UUID, query_vector: list[float]
+) -> float | None:
+    """Cosine similarity of the closest chunk to the query vector; None for an empty collection.
+
+    The RAG router's signal: how close the knowledge base gets to the question at all.
+    """
+    if _is_postgres(session):
+        distance = RagChunk.embedding.op("<=>", return_type=Float())(
+            cast(bindparam("query_vector", query_vector, type_=Vector()), Vector())
+        )
+        nearest = await session.scalar(
+            select(func.min(distance)).where(RagChunk.collection_id == collection_id)
+        )
+        return None if nearest is None else 1.0 - float(nearest)  # cosine distance = 1 - sim
+
+    embeddings = list(
+        await session.scalars(
+            select(RagChunk.embedding).where(RagChunk.collection_id == collection_id)
+        )
+    )
+    if not embeddings:
+        return None
+    matrix = np.array(embeddings, dtype=float)
+    query = np.array(query_vector, dtype=float)
+    norms = np.linalg.norm(matrix, axis=1) * (np.linalg.norm(query) or 1.0)
+    return float(np.max(matrix @ query / np.where(norms == 0, 1.0, norms)))
 
 
 # OR of the query terms, ranked by cover density; english config stems "refunds" -> "refund".
