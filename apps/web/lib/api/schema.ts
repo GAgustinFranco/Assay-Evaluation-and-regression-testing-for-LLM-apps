@@ -290,6 +290,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/datasets/{dataset_id}/sample-traces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sample Production Traces
+         * @description Online eval: turn a reproducible random sample of stored RAG traces into new cases.
+         *
+         *     Each case keeps the production question and uses the production answer as a candidate
+         *     `expected_answer` (review it before trusting it). Questions already in the dataset are
+         *     skipped, so curated cases are never overwritten; existing cases carry over (merge).
+         */
+        post: operations["sample_production_traces_projects__project_id__datasets__dataset_id__sample_traces_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/datasets/{dataset_id}/versions/{version}": {
         parameters: {
             query?: never;
@@ -1326,6 +1350,20 @@ export interface components {
              * @description Newest version first.
              */
             versions: components["schemas"]["VersionCalibration"][];
+        };
+        /**
+         * CaseIn
+         * @description One evaluation case. `key` is optional; by default it is derived from the question.
+         */
+        "CaseIn-Output": {
+            /** Key */
+            key?: string | null;
+            /** Question */
+            question: string;
+            /** Expected Answer */
+            expected_answer: string;
+            /** Category */
+            category: string;
         };
         /** CaseOut */
         CaseOut: {
@@ -2944,6 +2982,74 @@ export interface components {
             /** Sensitive */
             sensitive: boolean;
         };
+        /** TraceSampleOut */
+        TraceSampleOut: {
+            /** Eligible */
+            eligible: number;
+            /** Sampled Trace Ids */
+            sampled_trace_ids: string[];
+            /** Skipped Existing */
+            skipped_existing: number;
+            /** Skipped Duplicates */
+            skipped_duplicates: number;
+            /** Skipped Blank */
+            skipped_blank: number;
+            /** Cases */
+            cases: components["schemas"]["CaseIn-Output"][];
+            version: components["schemas"]["app__api__datasets__VersionOut"] | null;
+        };
+        /** TraceSampleRequest */
+        TraceSampleRequest: {
+            /**
+             * Collection Id
+             * Format: uuid
+             * @description RAG collection whose stored traces are sampled.
+             */
+            collection_id: string;
+            /**
+             * Size
+             * @description Most new cases to add.
+             * @default 20
+             */
+            size: number;
+            /**
+             * Seed
+             * @description Same seed + same traces = same sample.
+             * @default 0
+             */
+            seed: number;
+            /**
+             * Since
+             * @description Traces created at or after this.
+             */
+            since?: string | null;
+            /**
+             * Until
+             * @description Traces created before this.
+             */
+            until?: string | null;
+            /**
+             * Grounded
+             * @description Only traces the verifier accepted (true) or rejected (false).
+             */
+            grounded?: boolean | null;
+            /**
+             * Route
+             * @description Router path filter.
+             */
+            route?: ("kb" | "direct") | null;
+            /**
+             * Category
+             * @default production
+             */
+            category: string;
+            /**
+             * Dry Run
+             * @description Preview the sample without a new version.
+             * @default false
+             */
+            dry_run: boolean;
+        };
         /** TraceStepOut */
         TraceStepOut: {
             /** Sequence */
@@ -3886,6 +3992,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    sample_production_traces_projects__project_id__datasets__dataset_id__sample_traces_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TraceSampleRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TraceSampleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

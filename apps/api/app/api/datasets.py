@@ -7,10 +7,10 @@ import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal, Self
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,10 +23,11 @@ from app.api.deps import (
     require_project_role,
     utcnow,
 )
-from app.models import Dataset, DatasetCase, DatasetVersion, Role, Split
+from app.models import Dataset, DatasetCase, DatasetVersion, RagCollection, Role, Split
 from app.services.checks import CheckList, CheckSpec, dump_checks
 from app.services.datasets import (
     MAX_CSV_BYTES,
+    CaseIn,
     CaseUse,
     CsvImportError,
     UniqueCases,
@@ -36,6 +37,7 @@ from app.services.datasets import (
     get_version,
     parse_csv,
 )
+from app.services.online_eval import TraceFilter, sample_traces
 
 router = APIRouter(prefix="/projects/{project_id}/datasets", tags=["datasets"])
 
@@ -269,6 +271,85 @@ async def import_csv(
         )
     await session.refresh(version)  # load server-generated created_at
     return version
+
+
+class TraceSampleRequest(BaseModel):
+    collection_id: uuid.UUID = Field(description="RAG collection whose stored traces are sampled.")
+    size: int = Field(default=20, ge=1, le=500, description="Most new cases to add.")
+    seed: int = Field(default=0, description="Same seed + same traces = same sample.")
+    since: datetime | None = Field(default=None, description="Traces created at or after this.")
+    until: datetime | None = Field(default=None, description="Traces created before this.")
+    grounded: bool | None = Field(
+        default=None, description="Only traces the verifier accepted (true) or rejected (false)."
+    )
+    route: Literal["kb", "direct"] | None = Field(default=None, description="Router path filter.")
+    category: str = Field(default="production", min_length=1, max_length=100)
+    dry_run: bool = Field(default=False, description="Preview the sample without a new version.")
+
+    @model_validator(mode="after")
+    def _window(self) -> Self:
+        if self.since and self.until and self.since >= self.until:
+            raise ValueError("since must be before until")
+        return self
+
+
+class TraceSampleOut(BaseModel):
+    eligible: int
+    sampled_trace_ids: list[uuid.UUID]
+    skipped_existing: int
+    skipped_duplicates: int
+    skipped_blank: int
+    cases: list[CaseIn]
+    version: VersionOut | None
+
+
+@router.post("/{dataset_id}/sample-traces", response_model=TraceSampleOut)
+async def sample_production_traces(
+    dataset_id: uuid.UUID,
+    body: TraceSampleRequest,
+    access: ProjectMember,
+    user: CurrentUser,
+    session: SessionDep,
+) -> TraceSampleOut:
+    """Online eval: turn a reproducible random sample of stored RAG traces into new cases.
+
+    Each case keeps the production question and uses the production answer as a candidate
+    `expected_answer` (review it before trusting it). Questions already in the dataset are
+    skipped, so curated cases are never overwritten; existing cases carry over (merge).
+    """
+    dataset = await _dataset(session, access, dataset_id)
+    collection = await session.get(RagCollection, body.collection_id)
+    if collection is None or collection.project_id != access.project.id:
+        raise not_found("Collection")
+    where = TraceFilter(
+        collection_id=collection.id,
+        since=body.since,
+        until=body.until,
+        grounded=body.grounded,
+        route=body.route,
+    )
+    async with _saving(session, "Concurrent dataset update; retry"):
+        result = await sample_traces(
+            session,
+            dataset,
+            where,
+            size=body.size,
+            seed=body.seed,
+            category=body.category,
+            dry_run=body.dry_run,
+            user_id=user.id,
+        )
+    if result.version is not None:
+        await session.refresh(result.version)  # load server-generated created_at
+    return TraceSampleOut(
+        eligible=result.eligible,
+        sampled_trace_ids=result.sampled_trace_ids,
+        skipped_existing=result.skipped_existing,
+        skipped_duplicates=result.skipped_duplicates,
+        skipped_blank=result.skipped_blank,
+        cases=result.cases,
+        version=VersionOut.model_validate(result.version) if result.version else None,
+    )
 
 
 @router.get("/{dataset_id}/versions", response_model=list[VersionOut])

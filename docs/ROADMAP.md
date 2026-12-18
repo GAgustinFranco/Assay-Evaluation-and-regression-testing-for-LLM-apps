@@ -199,4 +199,12 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
   - Status: verified on local pgvector 0.8.7: migration 0018 up/down/up built the 768 (`vector`) and 3072
     (`halfvec`) indexes; the opt-in Postgres test passes (index used, top-5 equals the exact scan).
 
-- [ ] **T29 [opt] Online eval** (`feat/t29-online-eval`) — Sample production traces into datasets.
+- [x] **T29 [opt] Online eval** (`feat/t29-online-eval`) — Sample production traces into datasets.
+  - Done when: `POST /projects/{id}/datasets/{id}/sample-traces` picks a reproducible random sample of stored RAG
+    traces (`rag_queries`) of one project collection, filtered by time window, groundedness and router route;
+    ranking is `sha256(seed:trace_id)` (same seed = same sample; new traces never reorder old ones); each trace
+    becomes a case (question, production answer as a candidate `expected_answer`, category `production`) keyed by
+    the normalized question, skipping questions already in the dataset, repeats and blank answers; the cases are
+    merged into a new immutable version (no version when nothing is new), with a `dry_run` preview; offline tests
+    cover reproducibility, merge, skips, filters, validation and tenancy; no migration; web types regenerated.
+  - Status: API only (no web UI yet); sampled answers need human review before serving as gold references.
