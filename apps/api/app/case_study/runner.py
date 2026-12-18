@@ -46,7 +46,9 @@ def backoff_delay(attempt: int, *, base_s: float = 15.0, cap_s: float = 300.0) -
 async def find_run(
     session: AsyncSession, seeded: Seeded, slot: RunSlot, judge: ModelRef
 ) -> Run | None:
-    """The newest run of this slot with exactly this configuration (dataset, prompt, models)."""
+    """The newest run of this slot with exactly this configuration (dataset, prompt, models,
+    route threshold)."""
+    threshold = Run.rag_route_threshold
     return await session.scalar(
         select(Run)
         .where(
@@ -60,6 +62,10 @@ async def find_run(
             Run.judge_provider == judge.provider,
             Run.judge_model == judge.model,
             Run.target == slot.target,
+            # `== None` would compile to "= NULL", which is never true in SQL: use IS NULL.
+            threshold.is_(None)
+            if slot.route_threshold is None
+            else threshold == slot.route_threshold,
         )
         .order_by(Run.created_at.desc(), Run.id)
         .limit(1)
@@ -70,6 +76,11 @@ async def ensure_run(
     session: AsyncSession, seeded: Seeded, slot: RunSlot, config: Config, *, fresh: bool = False
 ) -> tuple[Run, list[DatasetCase]]:
     """The slot's run and the cases still to execute ([] when it already finished)."""
+    if slot.router and slot.route_threshold is None:
+        raise SystemExit(
+            f"{slot.key}: the '{config.preset}' preset has no route threshold yet. Measure one "
+            "with the `route-scores` command and pass it with --route-threshold."
+        )
     run = await find_run(session, seeded, slot, config.judge)
     if run is not None and run.status not in TERMINAL_STATUSES:
         return run, await cases_for(session, seeded.dataset_version, "evaluation")
@@ -94,6 +105,7 @@ async def ensure_run(
         target=slot.target,
         rag_collection=seeded.collection if is_rag else None,
         rag_metrics=list(RagMetric) if is_rag else (),
+        rag_route_threshold=slot.route_threshold,
     )
     run.git_ref = slot.tag
     await session.commit()

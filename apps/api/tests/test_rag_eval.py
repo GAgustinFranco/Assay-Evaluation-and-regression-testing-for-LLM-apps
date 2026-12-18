@@ -288,6 +288,36 @@ async def test_rag_and_no_rag_runs_on_the_same_dataset_are_comparable(
     assert compared.isdisjoint(METRICS)  # the no-RAG baseline has no RAG metrics
 
 
+async def test_rag_run_route_threshold_reaches_the_pipeline(
+    api: AsyncClient, db_app: FastAPI, queue: RecordingQueue, project: dict[str, Any]
+) -> None:
+    """A threshold above any cosine similarity routes every case to the bare model (T26)."""
+    rag = await _start(
+        api,
+        project,
+        target="rag",
+        rag_collection_id=project["collection_id"],
+        rag_route_threshold=1.0,
+    )
+    assert rag.status_code == 201, rag.text
+    run = rag.json()
+    assert run["rag_route_threshold"] == 1.0
+    await _execute(db_app, queue, RagScript())
+    async with db_app.state.sessionmaker() as session:
+        query_ids = list(
+            await session.scalars(
+                select(RunResult.rag_query_id).where(RunResult.run_id == uuid.UUID(run["id"]))
+            )
+        )
+        routes = list(
+            await session.scalars(select(RagQuery.route).where(RagQuery.id.in_(query_ids)))
+        )
+    assert len(routes) == 3 and set(routes) == {"direct"}
+
+    llm_with_threshold = await _start(api, project, rag_route_threshold=0.5)
+    assert llm_with_threshold.status_code == 422
+
+
 async def test_rag_run_configuration_is_validated(
     api: AsyncClient, queue: RecordingQueue, project: dict[str, Any]
 ) -> None:

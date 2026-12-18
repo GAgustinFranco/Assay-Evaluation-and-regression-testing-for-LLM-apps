@@ -64,6 +64,7 @@ class RagRequest:
     max_retries: int
     llm: Provider
     judge: Provider
+    route_threshold: float | None = None  # T26 router; None = always the grounded path
 
 
 class RagTarget(Protocol):

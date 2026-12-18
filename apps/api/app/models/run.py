@@ -98,6 +98,8 @@ class Run(Base):
     )
     rag_k: Mapped[int | None] = mapped_column(Integer)
     rag_max_retries: Mapped[int | None] = mapped_column(Integer)
+    # T26: route questions below this top cosine similarity to the bare model; None = no router.
+    rag_route_threshold: Mapped[float | None] = mapped_column(Float)
     rag_metrics: Mapped[list[str]] = mapped_column(JSON, default=list)
     error: Mapped[str | None] = mapped_column(Text)
     # Branch/ref that triggered a CI run (e.g. "main"); lets the regression gate find baselines.

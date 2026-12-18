@@ -25,7 +25,7 @@ from app.case_study.plan import (
 )
 from app.case_study.runner import find_run
 from app.case_study.seed import Seeded
-from app.models import ResultStatus, Run, RunResult
+from app.models import DatasetCase, RagQuery, ResultStatus, Run, RunResult
 from app.services.calibration import CLASSES, agreement
 from app.services.datasets import cases_for
 from app.services.labels import calibration_pairs
@@ -86,6 +86,23 @@ async def _counts(session: AsyncSession, run_id: uuid.UUID) -> dict[str, int]:
     return dict(zip(keys, (int(value) for value in row), strict=True))
 
 
+async def _routing(session: AsyncSession, run_id: uuid.UUID) -> dict[str, dict[str, int]]:
+    """Per subset ("kb", "general"): how many answers the router sent to the bare model."""
+    rows = await session.execute(
+        select(DatasetCase.category, RagQuery.route, func.count(RunResult.id))
+        .join(RagQuery, RagQuery.id == RunResult.rag_query_id)
+        .join(DatasetCase, DatasetCase.id == RunResult.case_id)
+        .where(RunResult.run_id == run_id)
+        .group_by(DatasetCase.category, RagQuery.route)
+    )
+    routing = {subset: {"direct": 0, "total": 0} for subset in ("kb", "general")}
+    for category, route, count in rows:
+        subset = routing["general" if category == GENERAL_CATEGORY else "kb"]
+        subset["total"] += int(count)
+        subset["direct"] += int(count) if route == "direct" else 0
+    return routing
+
+
 async def _run_entry(
     session: AsyncSession,
     slot: RunSlot,
@@ -104,6 +121,8 @@ async def _run_entry(
         "target": slot.target.value,
         "rubric_version": version_numbers[slot.rubric],
         "repetitions": slot.repetitions,
+        "route_threshold": slot.route_threshold,
+        "routing": None,
         "run_id": None,
         "status": "missing",
         "created_at": None,
@@ -129,6 +148,8 @@ async def _run_entry(
             if subset != "all"
         },
     )
+    if slot.router:
+        entry["routing"] = await _routing(session, run.id)
     return entry
 
 
@@ -230,13 +251,22 @@ def findings(report: Mapping[str, Any]) -> list[str]:
             "works end to end; they are not findings about any real model."
         )
     focus = {"prompt": ("judge_score", "checks_pass_rate"), "model": ("judge_score",),
-             "rag": ("judge_score", "latency_ms")}  # fmt: skip
+             "rag": ("judge_score", "latency_ms"),
+             "router": ("judge_score", "latency_ms")}  # fmt: skip
     for comparison in report["comparisons"]:
         for metric in focus[comparison["key"].split("-")[0]]:
             data = comparison["metrics"].get(metric)
             if data is not None:
                 out.append(_metric_sentence(comparison["question"], metric, data))
     for run in report["runs"]:
+        routing = run.get("routing")
+        if routing and routing["kb"]["total"] and routing["general"]["total"]:
+            kb, general = routing["kb"], routing["general"]
+            out.append(
+                f"{run['label']}: the router (threshold {run['route_threshold']}) sent "
+                f"{general['direct']} of {general['total']} general answers and "
+                f"{kb['direct']} of {kb['total']} knowledge-base answers to the bare model."
+            )
         counts = run["counts"]
         if run["status"] == "missing":
             out.append(f"{run['label']}: no run yet.")

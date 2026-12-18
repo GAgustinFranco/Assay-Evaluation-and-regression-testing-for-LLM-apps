@@ -18,6 +18,7 @@ from app.case_study.cli import Options, check_config, parse_args, run_case_study
 from app.case_study.data import CHECKS, GENERAL_CATEGORY, KB_DOCUMENTS, PROMPTS, build_cases
 from app.case_study.plan import COMPARISONS, PRESETS, Config, ModelRef, run_slots
 from app.case_study.report import findings, kappa_band
+from app.case_study.routing import route_accuracy, suggest_threshold
 from app.case_study.runner import backoff_delay, ensure_run, execute_pending
 from app.case_study.seed import SeedError, seed
 from app.core.config import Settings
@@ -39,6 +40,7 @@ def fake_config(**overrides: Any) -> Config:
         "judge": preset.judge,
         "repetitions": 2,
         "limit": 10,
+        "route_threshold": preset.route_threshold,
     }
     return Config(**(values | overrides))
 
@@ -80,11 +82,46 @@ def test_plan_has_the_2x2_matrix_rag_runs_and_a_calibration_run() -> None:
         "llm-b-baseline",
         "llm-b-concise",
         "rag-b-baseline",
+        "rag-a-router",
+        "rag-b-router",
         "calibration-a-v1",
     ]
     keys = {slot.key for slot in slots}
     assert all({spec.baseline, spec.candidate} <= keys for spec in COMPARISONS)
     assert slots[-1].repetitions == 1 and slots[-1].rubric == "v1"
+    routers = [slot for slot in slots if slot.router]
+    assert [slot.route_threshold for slot in routers] == [0.5, 0.5]
+    assert all(slot.route_threshold is None for slot in slots if not slot.router)
+
+
+def test_suggest_threshold_separates_the_groups_with_the_widest_margin() -> None:
+    assert suggest_threshold([0.8, 0.7], [0.5, 0.6]) == pytest.approx(0.65)
+    # Overlapping groups: the cut with the best accuracy (3 of 4 here).
+    overlap = suggest_threshold([0.8, 0.55], [0.6, 0.4])
+    assert route_accuracy([0.8, 0.55], [0.6, 0.4], overlap) == 0.75
+    with pytest.raises(ValueError):
+        suggest_threshold([], [0.5])
+
+
+async def test_router_slot_needs_a_threshold(
+    db_app: FastAPI, settings: Settings, owner: dict[str, Any], tmp_path: Path
+) -> None:
+    options = Options(command="run", email=EMAIL, out=tmp_path / "r.json", only=("rag-a-router",))
+    with pytest.raises(SystemExit, match="route-scores"):
+        await run_case_study(settings, fake_config(route_threshold=None), options)
+
+
+async def test_route_scores_prints_a_threshold_and_writes_no_report(
+    db_app: FastAPI, settings: Settings, owner: dict[str, Any], tmp_path: Path
+) -> None:
+    out = tmp_path / "report.json"
+    result = await run_case_study(
+        settings, fake_config(), Options(command="route-scores", email=EMAIL, out=out)
+    )
+    assert len(result["kb"]) == len(result["general"]) == 10
+    assert -1.0 <= result["suggested_threshold"] <= 1.0
+    assert 0.5 <= result["calibration_accuracy"] <= 1.0  # never worse than one constant route
+    assert not out.exists()
 
 
 def test_parse_args_applies_preset_and_overrides() -> None:
@@ -104,6 +141,9 @@ def test_parse_args_gemini_preset_and_max_jobs() -> None:
     assert config.models == PRESETS["gemini"].models
     assert config.judge not in config.models
     assert options.max_jobs == 50
+    assert config.route_threshold == PRESETS["gemini"].route_threshold
+    config, _ = parse_args(["run", "--email", EMAIL, "--route-threshold", "0.61"])
+    assert config.route_threshold == 0.61
 
 
 def test_real_presets_refuse_fake_embeddings_and_a_self_judging_model() -> None:
@@ -217,6 +257,15 @@ async def test_run_executes_every_slot_writes_the_report_and_is_idempotent(
     assert "checks_pass_rate" in by_key["llm-a-baseline"]["metrics"]
     rag_kb = next(c for c in report["comparisons"] if c["key"] == "rag-a-kb")
     assert rag_kb["metrics"]["latency_ms"]["n_cases"] == report["dataset"]["kb_cases"]
+    router = by_key["rag-a-router"]
+    assert router["route_threshold"] == 0.5 and by_key["rag-a-baseline"]["routing"] is None
+    routing = router["routing"]
+    assert routing["kb"]["total"] + routing["general"]["total"] == 20
+    assert all(0 <= part["direct"] <= part["total"] for part in routing.values())
+    assert router["run_id"] != by_key["rag-a-baseline"]["run_id"]  # plain RAG stays the "before"
+    router_vs_rag = next(c for c in report["comparisons"] if c["key"] == "router-a-rag-general")
+    assert router_vs_rag["metrics"]["latency_ms"]["n_cases"] == report["dataset"]["general_cases"]
+    assert any("the router (threshold 0.5) sent" in line for line in report["findings"])
     assert [v["version"] for v in report["calibration"]["versions"]] == [1, 2]
     assert report["findings"][0].startswith("These results come from the offline fake provider")
     assert report["findings"][-1].startswith("No human labels yet")

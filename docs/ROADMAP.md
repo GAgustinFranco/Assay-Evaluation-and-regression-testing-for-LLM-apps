@@ -167,3 +167,20 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
   - Status: README, ADRs 0003-0005, video script, resume bullets and free deploy config (`render.yaml`,
     `docs/DEPLOY.md`, in-process queue) done. Live since 2026-12-10: web on Vercel, API on Render
     (`assay-api-vehl.onrender.com`), Postgres on Neon, demo project seeded with the fake provider.
+
+## Post-release improvements
+
+- [x] **T26 [opt] RAG router** — A `route` node sends questions whose top similarity to the knowledge base is
+  below a calibrated threshold to the bare model, fixing the refusals on general questions found in T24.
+  - Done when: router runs for both models are in the case study, with before/after comparisons and CIs.
+  - Status: threshold 0.62 calibrated on 20 held-out questions (100% separation); real runs 2026-12-16/18
+    (600 results, 2 failed on 503s). General questions 0.33 -> 1.00 for both models, knowledge-base
+    questions unchanged (A -0.002 [-0.005, 0], B 0.00), routing 100% correct.
+
+- [ ] **T27 [opt] Early stopping** (`feat/t27-early-stopping`) — Cost-aware sampling: stop repetitions once the
+  CI is tight enough.
+
+- [ ] **T28 [opt] HNSW indexes** (`feat/t28-hnsw-indexes`) — Approximate nearest-neighbour indexes per
+  embedding model instead of an exact scan.
+
+- [ ] **T29 [opt] Online eval** (`feat/t29-online-eval`) — Sample production traces into datasets.

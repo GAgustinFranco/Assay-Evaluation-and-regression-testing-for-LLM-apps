@@ -394,6 +394,33 @@ _GENERAL_CASES: tuple[tuple[str, str], ...] = (
 
 GENERAL_CATEGORY = "general"
 
+# Held-out questions to calibrate the RAG router's threshold (T26). They are NOT in the dataset,
+# so the threshold is not tuned on the cases it is then evaluated on.
+ROUTER_CALIBRATION_KB: tuple[str, ...] = (
+    "Is racing damage covered by the Larkspur warranty?",
+    "Who pays for an approved Larkspur warranty repair?",
+    "Does Larkspur ship bikes to the United Kingdom?",
+    "Can I track my Larkspur order?",
+    "Which battery do current Larkspur models use?",
+    "What kind of motor does the Larkspur City C1 have?",
+    "Can I pay for my Larkspur bike in installments?",
+    "Can I export my data from the Larkspur Ride app?",
+    "Does Larkspur Guard include GPS tracking?",
+    "Which Larkspur model is designed for carrying cargo?",
+)
+ROUTER_CALIBRATION_GENERAL: tuple[str, ...] = (
+    "Who wrote Romeo and Juliet?",
+    "What is the capital of Italy?",
+    "How many legs does a spider have?",
+    "Who was the first person to walk on the Moon?",
+    "What is the longest river in South America?",
+    "In which year did World War II end?",
+    "Approximately how fast does light travel in a vacuum?",
+    "How many hours are in a week?",
+    "What is the main ingredient of guacamole?",
+    "Which element has the chemical symbol O?",
+)
+
 
 def build_cases() -> list[CaseIn]:
     """The 100 cases, with stable keys so re-seeding produces the same dataset."""

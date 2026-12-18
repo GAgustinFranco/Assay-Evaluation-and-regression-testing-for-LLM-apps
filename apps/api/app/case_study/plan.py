@@ -3,6 +3,8 @@
 Matrix (2 models x 2 prompts, plus RAG and a calibration run):
 - 4 "no RAG" runs: model A/B x prompt baseline/concise, judged with rubric v2;
 - 2 RAG runs: model A/B with the baseline prompt over the knowledge base, rubric v2 + RAG metrics;
+- 2 RAG + router runs (T26): the same, but questions the knowledge base does not cover go to the
+  bare model; the plain RAG runs stay as the "before";
 - 1 calibration run: model A, baseline prompt, judged with rubric v1, so human labels can measure
   judge agreement for both rubric versions.
 """
@@ -39,6 +41,9 @@ class ModelRef:
 class Preset:
     models: tuple[ModelRef, ModelRef]
     judge: ModelRef
+    # RAG router threshold (top cosine similarity), measured with `route-scores` for the preset's
+    # embedding model; None = not calibrated yet, so the router runs refuse to start.
+    route_threshold: float | None = None
 
 
 # Free tiers or local models only. Model names change: check them before a real run.
@@ -46,6 +51,8 @@ PRESETS: dict[str, Preset] = {
     "fake": Preset(
         models=(ModelRef("fake", "fake-small"), ModelRef("fake", "fake-large")),
         judge=ModelRef("fake", "fake-judge"),
+        # Fake vectors are random hashes: routing is arbitrary offline (pipeline demo only).
+        route_threshold=0.5,
     ),
     "ollama": Preset(
         models=(ModelRef("ollama", "llama3.2:3b"), ModelRef("ollama", "qwen2.5:3b")),
@@ -58,6 +65,9 @@ PRESETS: dict[str, Preset] = {
             ModelRef("gemini", "gemini-3.1-flash-lite"),
         ),
         judge=ModelRef("gemini", "gemma-4-31b-it"),
+        # `route-scores` with gemini-embedding-001 (2026-12-16): held-out KB questions 0.73-0.83,
+        # general ones 0.43-0.51; the midpoint of the gap, rounded.
+        route_threshold=0.62,
     ),
     "groq": Preset(
         models=(ModelRef("groq", "llama-3.1-8b-instant"), ModelRef("groq", "openai/gpt-oss-20b")),
@@ -76,6 +86,7 @@ class Config:
     temperature: float = 0.7
     max_tokens: int = 300
     limit: int | None = None  # evenly spaced subset of the cases, for a quick smoke run
+    route_threshold: float | None = None  # the router slots' threshold
 
     @property
     def offline(self) -> bool:
@@ -101,6 +112,8 @@ class RunSlot:
     target: RunTarget
     rubric: Literal["v1", "v2"]
     repetitions: int
+    router: bool = False  # RAG + router (T26)
+    route_threshold: float | None = None  # the router's threshold; None outside router slots
 
     @property
     def tag(self) -> str:
@@ -134,6 +147,21 @@ def run_slots(config: Config) -> list[RunSlot]:
                 target=RunTarget.RAG,
                 rubric="v2",
                 repetitions=config.repetitions,
+            )
+        )
+    for name, ref in zip(("A", "B"), config.models, strict=True):
+        slots.append(
+            RunSlot(
+                key=f"rag-{name.lower()}-router",
+                label=f"Model {name} · baseline prompt · RAG + router",
+                model_label=name,
+                model=ref,
+                prompt="baseline",
+                target=RunTarget.RAG,
+                rubric="v2",
+                repetitions=config.repetitions,
+                router=True,
+                route_threshold=config.route_threshold,
             )
         )
     slots.append(
@@ -177,6 +205,22 @@ COMPARISONS: tuple[ComparisonSpec, ...] = (
                    "llm-b-baseline", "rag-b-baseline", "kb"),
     ComparisonSpec("rag-b-general", "RAG vs no RAG, general questions (model B)",
                    "llm-b-baseline", "rag-b-baseline", "general"),
+    ComparisonSpec("router-a-rag-kb", "RAG + router vs plain RAG, knowledge-base questions "
+                   "(model A)", "rag-a-baseline", "rag-a-router", "kb"),
+    ComparisonSpec("router-a-rag-general", "RAG + router vs plain RAG, general questions "
+                   "(model A)", "rag-a-baseline", "rag-a-router", "general"),
+    ComparisonSpec("router-a-llm-kb", "RAG + router vs no RAG, knowledge-base questions "
+                   "(model A)", "llm-a-baseline", "rag-a-router", "kb"),
+    ComparisonSpec("router-a-llm-general", "RAG + router vs no RAG, general questions (model A)",
+                   "llm-a-baseline", "rag-a-router", "general"),
+    ComparisonSpec("router-b-rag-kb", "RAG + router vs plain RAG, knowledge-base questions "
+                   "(model B)", "rag-b-baseline", "rag-b-router", "kb"),
+    ComparisonSpec("router-b-rag-general", "RAG + router vs plain RAG, general questions "
+                   "(model B)", "rag-b-baseline", "rag-b-router", "general"),
+    ComparisonSpec("router-b-llm-kb", "RAG + router vs no RAG, knowledge-base questions "
+                   "(model B)", "llm-b-baseline", "rag-b-router", "kb"),
+    ComparisonSpec("router-b-llm-general", "RAG + router vs no RAG, general questions (model B)",
+                   "llm-b-baseline", "rag-b-router", "general"),
 )  # fmt: skip
 
 COMPARED_METRICS = ("judge_score", "checks_pass_rate", "latency_ms", "cost_usd")

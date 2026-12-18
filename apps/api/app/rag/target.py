@@ -49,7 +49,11 @@ class PipelineRagTarget:
             candidates=max(self.candidates, request.k),
             exporter=self.exporter,
         )
-        state = await pipeline.run(request.question, max_retries=request.max_retries)
+        state = await pipeline.run(
+            request.question,
+            max_retries=request.max_retries,
+            route_threshold=request.route_threshold,
+        )
         query, steps = to_records(
             state,
             query_id=uuid.uuid4(),

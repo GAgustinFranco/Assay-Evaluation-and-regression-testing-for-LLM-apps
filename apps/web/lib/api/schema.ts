@@ -1301,6 +1301,11 @@ export interface components {
              * @default 2
              */
             max_retries: number;
+            /**
+             * Route Threshold
+             * @description Router: below this top cosine similarity the bare model answers, without grounding. Default: no router.
+             */
+            route_threshold?: number | null;
         };
         /** CalibrationOut */
         CalibrationOut: {
@@ -1507,6 +1512,11 @@ export interface components {
              * @description RAG eval types to score (RAG target only).
              */
             rag_metrics?: components["schemas"]["RagMetric"][];
+            /**
+             * Rag Route Threshold
+             * @description Router: questions whose closest chunk has a lower cosine similarity go to the bare model, without grounding. Default: no router.
+             */
+            rag_route_threshold?: number | null;
             /**
              * Git Ref
              * @description Branch that triggered the run, e.g. 'main'.
@@ -2337,6 +2347,10 @@ export interface components {
             verdict_reason: string;
             /** Attempts */
             attempts: number;
+            /** Route */
+            route?: string | null;
+            /** Top Similarity */
+            top_similarity?: number | null;
             /** Llm Provider */
             llm_provider: string;
             /** Llm Model */
@@ -2658,6 +2672,11 @@ export interface components {
              * @description RAG eval types to score (RAG target only).
              */
             rag_metrics?: components["schemas"]["RagMetric"][];
+            /**
+             * Rag Route Threshold
+             * @description Router: questions whose closest chunk has a lower cosine similarity go to the bare model, without grounding. Default: no router.
+             */
+            rag_route_threshold?: number | null;
         };
         /** RunMetricsOut */
         RunMetricsOut: {
@@ -2730,6 +2749,8 @@ export interface components {
             rag_k?: number | null;
             /** Rag Max Retries */
             rag_max_retries?: number | null;
+            /** Rag Route Threshold */
+            rag_route_threshold?: number | null;
             /**
              * Rag Metrics
              * @default []

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-14T15:58:16.871170+00:00",
+  "generated_at": "2026-12-18T16:32:48.071521+00:00",
   "offline_demo": false,
   "setup": {
     "preset": "gemini",
@@ -60,6 +60,8 @@
       "target": "llm",
       "rubric_version": 2,
       "repetitions": 3,
+      "route_threshold": null,
+      "routing": null,
       "run_id": "703b147f-d85c-4af6-b37a-cce527dd9651",
       "status": "completed",
       "created_at": "2026-12-10T21:26:39.492129+00:00",
@@ -140,6 +142,8 @@
       "target": "llm",
       "rubric_version": 2,
       "repetitions": 3,
+      "route_threshold": null,
+      "routing": null,
       "run_id": "277c76a5-ac6f-4a06-bc4f-f39236c933ed",
       "status": "completed",
       "created_at": "2026-12-10T22:11:58.060499+00:00",
@@ -220,6 +224,8 @@
       "target": "rag",
       "rubric_version": 2,
       "repetitions": 3,
+      "route_threshold": null,
+      "routing": null,
       "run_id": "4f7d12a0-1229-4298-af58-779c6effce45",
       "status": "completed",
       "created_at": "2026-12-10T22:54:37.070803+00:00",
@@ -327,6 +333,8 @@
       "target": "llm",
       "rubric_version": 2,
       "repetitions": 3,
+      "route_threshold": null,
+      "routing": null,
       "run_id": "4f9a2b9c-499e-44a6-9686-62cee1437f42",
       "status": "completed",
       "created_at": "2026-12-11T01:58:28.654497+00:00",
@@ -407,6 +415,8 @@
       "target": "llm",
       "rubric_version": 2,
       "repetitions": 3,
+      "route_threshold": null,
+      "routing": null,
       "run_id": "4f23a1b2-334a-4f9d-ab18-129a16584ccb",
       "status": "completed",
       "created_at": "2026-12-11T20:35:38.059638+00:00",
@@ -487,6 +497,8 @@
       "target": "rag",
       "rubric_version": 2,
       "repetitions": 3,
+      "route_threshold": null,
+      "routing": null,
       "run_id": "9c7e0c9d-0313-4ff1-90c0-1c19bb0f15bc",
       "status": "completed",
       "created_at": "2026-12-11T21:30:48.730298+00:00",
@@ -585,6 +597,242 @@
       }
     },
     {
+      "key": "rag-a-router",
+      "label": "Model A · baseline prompt · RAG + router",
+      "model_label": "A",
+      "provider": "gemini",
+      "model": "gemma-4-26b-a4b-it",
+      "prompt": "baseline",
+      "target": "rag",
+      "rubric_version": 2,
+      "repetitions": 3,
+      "route_threshold": 0.62,
+      "routing": {
+        "kb": {
+          "direct": 0,
+          "total": 210
+        },
+        "general": {
+          "direct": 90,
+          "total": 90
+        }
+      },
+      "run_id": "2d86ce92-967d-4a4f-a1a8-8fb2de5fe708",
+      "status": "completed",
+      "created_at": "2026-12-16T02:35:58.575986+00:00",
+      "finished_at": "2026-12-16T19:04:02.808726+00:00",
+      "counts": {
+        "results": 300,
+        "failed": 0,
+        "judge_errors": 1,
+        "input_tokens": 214907,
+        "output_tokens": 14966
+      },
+      "metrics": {
+        "judge_score": {
+          "n_cases": 100,
+          "n_values": 299,
+          "mean": 0.9656,
+          "std": 0.1113,
+          "within_case_std": 0.0019,
+          "ci_low": 0.9422,
+          "ci_high": 0.9856
+        },
+        "checks_pass_rate": {
+          "n_cases": 100,
+          "n_values": 300,
+          "mean": 1.0,
+          "std": 0.0,
+          "within_case_std": 0.0,
+          "ci_low": 1.0,
+          "ci_high": 1.0
+        },
+        "latency_ms": {
+          "n_cases": 100,
+          "n_values": 300,
+          "mean": 67724.5234,
+          "std": 34519.4163,
+          "within_case_std": 30476.9959,
+          "ci_low": 60831.5511,
+          "ci_high": 74266.9696
+        },
+        "cost_usd": {
+          "n_cases": 100,
+          "n_values": 300,
+          "mean": 0.0,
+          "std": 0.0,
+          "within_case_std": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0
+        },
+        "faithfulness": {
+          "n_cases": 100,
+          "n_values": 299,
+          "mean": 0.7,
+          "std": 0.4606,
+          "within_case_std": 0.0,
+          "ci_low": 0.61,
+          "ci_high": 0.79
+        },
+        "context_relevance": {
+          "n_cases": 100,
+          "n_values": 299,
+          "mean": 0.14,
+          "std": 0.0964,
+          "within_case_std": 0.0,
+          "ci_low": 0.12,
+          "ci_high": 0.158
+        },
+        "citation_correctness": {
+          "n_cases": 100,
+          "n_values": 299,
+          "mean": 0.69,
+          "std": 0.4648,
+          "within_case_std": 0.0,
+          "ci_low": 0.6,
+          "ci_high": 0.78
+        }
+      },
+      "judge_score_by_subset": {
+        "kb": {
+          "n_cases": 70,
+          "n_values": 209,
+          "mean": 0.9508,
+          "std": 0.1306,
+          "within_case_std": 0.0027,
+          "ci_low": 0.919,
+          "ci_high": 0.9778
+        },
+        "general": {
+          "n_cases": 30,
+          "n_values": 90,
+          "mean": 1.0,
+          "std": 0.0,
+          "within_case_std": 0.0,
+          "ci_low": 1.0,
+          "ci_high": 1.0
+        }
+      }
+    },
+    {
+      "key": "rag-b-router",
+      "label": "Model B · baseline prompt · RAG + router",
+      "model_label": "B",
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "prompt": "baseline",
+      "target": "rag",
+      "rubric_version": 2,
+      "repetitions": 3,
+      "route_threshold": 0.62,
+      "routing": {
+        "kb": {
+          "direct": 0,
+          "total": 208
+        },
+        "general": {
+          "direct": 90,
+          "total": 90
+        }
+      },
+      "run_id": "336fe985-474b-4ad6-b083-620fc2bdeebc",
+      "status": "completed",
+      "created_at": "2026-12-16T19:04:21.397641+00:00",
+      "finished_at": "2026-12-18T16:30:19.545002+00:00",
+      "counts": {
+        "results": 300,
+        "failed": 2,
+        "judge_errors": 3,
+        "input_tokens": 211724,
+        "output_tokens": 14759
+      },
+      "metrics": {
+        "judge_score": {
+          "n_cases": 100,
+          "n_values": 295,
+          "mean": 0.9767,
+          "std": 0.0977,
+          "within_case_std": 0.0,
+          "ci_low": 0.9567,
+          "ci_high": 0.9933
+        },
+        "checks_pass_rate": {
+          "n_cases": 100,
+          "n_values": 298,
+          "mean": 1.0,
+          "std": 0.0,
+          "within_case_std": 0.0,
+          "ci_low": 1.0,
+          "ci_high": 1.0
+        },
+        "latency_ms": {
+          "n_cases": 100,
+          "n_values": 298,
+          "mean": 47637.1936,
+          "std": 35232.5488,
+          "within_case_std": 22853.5992,
+          "ci_low": 40777.7373,
+          "ci_high": 54642.1746
+        },
+        "cost_usd": {
+          "n_cases": 100,
+          "n_values": 298,
+          "mean": 0.0,
+          "std": 0.0,
+          "within_case_std": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0
+        },
+        "faithfulness": {
+          "n_cases": 100,
+          "n_values": 296,
+          "mean": 0.7,
+          "std": 0.4606,
+          "within_case_std": 0.0,
+          "ci_low": 0.61,
+          "ci_high": 0.79
+        },
+        "context_relevance": {
+          "n_cases": 100,
+          "n_values": 296,
+          "mean": 0.14,
+          "std": 0.0964,
+          "within_case_std": 0.0,
+          "ci_low": 0.12,
+          "ci_high": 0.158
+        },
+        "citation_correctness": {
+          "n_cases": 100,
+          "n_values": 296,
+          "mean": 0.69,
+          "std": 0.4648,
+          "within_case_std": 0.0,
+          "ci_low": 0.6,
+          "ci_high": 0.78
+        }
+      },
+      "judge_score_by_subset": {
+        "kb": {
+          "n_cases": 70,
+          "n_values": 205,
+          "mean": 0.9667,
+          "std": 0.1156,
+          "within_case_std": 0.0,
+          "ci_low": 0.9381,
+          "ci_high": 0.9905
+        },
+        "general": {
+          "n_cases": 30,
+          "n_values": 90,
+          "mean": 1.0,
+          "std": 0.0,
+          "within_case_std": 0.0,
+          "ci_low": 1.0,
+          "ci_high": 1.0
+        }
+      }
+    },
+    {
       "key": "calibration-a-v1",
       "label": "Model A · baseline prompt · no RAG · rubric v1 (calibration)",
       "model_label": "A",
@@ -594,6 +842,8 @@
       "target": "llm",
       "rubric_version": 1,
       "repetitions": 1,
+      "route_threshold": null,
+      "routing": null,
       "run_id": "4a7a01c5-20b9-48a8-9058-37519807d79f",
       "status": "completed",
       "created_at": "2026-12-11T02:38:30.077743+00:00",
@@ -1025,6 +1275,366 @@
           "significant": false
         }
       }
+    },
+    {
+      "key": "router-a-rag-kb",
+      "question": "RAG + router vs plain RAG, knowledge-base questions (model A)",
+      "baseline": "rag-a-baseline",
+      "candidate": "rag-a-router",
+      "subset": "kb",
+      "metrics": {
+        "judge_score": {
+          "n_cases": 70,
+          "baseline_mean": 0.9524,
+          "candidate_mean": 0.9508,
+          "difference": -0.0016,
+          "ci_low": -0.0048,
+          "ci_high": 0.0,
+          "significant": false
+        },
+        "checks_pass_rate": {
+          "n_cases": 70,
+          "baseline_mean": 1.0,
+          "candidate_mean": 1.0,
+          "difference": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "significant": false
+        },
+        "latency_ms": {
+          "n_cases": 70,
+          "baseline_mean": 46708.9473,
+          "candidate_mean": 86995.0886,
+          "difference": 40286.1413,
+          "ci_low": 34025.7556,
+          "ci_high": 46333.5333,
+          "significant": true
+        },
+        "cost_usd": {
+          "n_cases": 70,
+          "baseline_mean": 0.0,
+          "candidate_mean": 0.0,
+          "difference": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "significant": false
+        }
+      }
+    },
+    {
+      "key": "router-a-rag-general",
+      "question": "RAG + router vs plain RAG, general questions (model A)",
+      "baseline": "rag-a-baseline",
+      "candidate": "rag-a-router",
+      "subset": "general",
+      "metrics": {
+        "judge_score": {
+          "n_cases": 30,
+          "baseline_mean": 0.3333,
+          "candidate_mean": 1.0,
+          "difference": 0.6667,
+          "ci_low": 0.6667,
+          "ci_high": 0.6667,
+          "significant": true
+        },
+        "checks_pass_rate": {
+          "n_cases": 30,
+          "baseline_mean": 1.0,
+          "candidate_mean": 1.0,
+          "difference": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "significant": false
+        },
+        "latency_ms": {
+          "n_cases": 30,
+          "baseline_mean": 95844.7863,
+          "candidate_mean": 22759.8712,
+          "difference": -73084.9151,
+          "ci_low": -87208.5357,
+          "ci_high": -59574.3242,
+          "significant": true
+        },
+        "cost_usd": {
+          "n_cases": 30,
+          "baseline_mean": 0.0,
+          "candidate_mean": 0.0,
+          "difference": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "significant": false
+        }
+      }
+    },
+    {
+      "key": "router-a-llm-kb",
+      "question": "RAG + router vs no RAG, knowledge-base questions (model A)",
+      "baseline": "llm-a-baseline",
+      "candidate": "rag-a-router",
+      "subset": "kb",
+      "metrics": {
+        "judge_score": {
+          "n_cases": 70,
+          "baseline_mean": 0.3175,
+          "candidate_mean": 0.9508,
+          "difference": 0.6333,
+          "ci_low": 0.5794,
+          "ci_high": 0.6841,
+          "significant": true
+        },
+        "checks_pass_rate": {
+          "n_cases": 70,
+          "baseline_mean": 0.3381,
+          "candidate_mean": 1.0,
+          "difference": 0.6619,
+          "ci_low": 0.5667,
+          "ci_high": 0.7524,
+          "significant": true
+        },
+        "latency_ms": {
+          "n_cases": 70,
+          "baseline_mean": 3691.6736,
+          "candidate_mean": 86995.0886,
+          "difference": 83303.415,
+          "ci_low": 78709.1575,
+          "ci_high": 88059.095,
+          "significant": true
+        },
+        "cost_usd": {
+          "n_cases": 70,
+          "baseline_mean": 0.0,
+          "candidate_mean": 0.0,
+          "difference": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "significant": false
+        }
+      }
+    },
+    {
+      "key": "router-a-llm-general",
+      "question": "RAG + router vs no RAG, general questions (model A)",
+      "baseline": "llm-a-baseline",
+      "candidate": "rag-a-router",
+      "subset": "general",
+      "metrics": {
+        "judge_score": {
+          "n_cases": 30,
+          "baseline_mean": 1.0,
+          "candidate_mean": 1.0,
+          "difference": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "significant": false
+        },
+        "checks_pass_rate": {
+          "n_cases": 30,
+          "baseline_mean": 0.9778,
+          "candidate_mean": 1.0,
+          "difference": 0.0222,
+          "ci_low": 0.0,
+          "ci_high": 0.0667,
+          "significant": false
+        },
+        "latency_ms": {
+          "n_cases": 30,
+          "baseline_mean": 1017.7179,
+          "candidate_mean": 22759.8712,
+          "difference": 21742.1533,
+          "ci_low": 17599.413,
+          "ci_high": 25932.6284,
+          "significant": true
+        },
+        "cost_usd": {
+          "n_cases": 30,
+          "baseline_mean": 0.0,
+          "candidate_mean": 0.0,
+          "difference": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "significant": false
+        }
+      }
+    },
+    {
+      "key": "router-b-rag-kb",
+      "question": "RAG + router vs plain RAG, knowledge-base questions (model B)",
+      "baseline": "rag-b-baseline",
+      "candidate": "rag-b-router",
+      "subset": "kb",
+      "metrics": {
+        "judge_score": {
+          "n_cases": 70,
+          "baseline_mean": 0.9667,
+          "candidate_mean": 0.9667,
+          "difference": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "significant": false
+        },
+        "checks_pass_rate": {
+          "n_cases": 70,
+          "baseline_mean": 1.0,
+          "candidate_mean": 1.0,
+          "difference": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "significant": false
+        },
+        "latency_ms": {
+          "n_cases": 70,
+          "baseline_mean": 55187.1966,
+          "candidate_mean": 66786.2388,
+          "difference": 11599.0422,
+          "ci_low": 5611.1241,
+          "ci_high": 17700.4887,
+          "significant": true
+        },
+        "cost_usd": {
+          "n_cases": 70,
+          "baseline_mean": 0.0,
+          "candidate_mean": 0.0,
+          "difference": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "significant": false
+        }
+      }
+    },
+    {
+      "key": "router-b-rag-general",
+      "question": "RAG + router vs plain RAG, general questions (model B)",
+      "baseline": "rag-b-baseline",
+      "candidate": "rag-b-router",
+      "subset": "general",
+      "metrics": {
+        "judge_score": {
+          "n_cases": 30,
+          "baseline_mean": 0.3333,
+          "candidate_mean": 1.0,
+          "difference": 0.6667,
+          "ci_low": 0.6667,
+          "ci_high": 0.6667,
+          "significant": true
+        },
+        "checks_pass_rate": {
+          "n_cases": 30,
+          "baseline_mean": 1.0,
+          "candidate_mean": 1.0,
+          "difference": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "significant": false
+        },
+        "latency_ms": {
+          "n_cases": 30,
+          "baseline_mean": 69259.8676,
+          "candidate_mean": 2956.088,
+          "difference": -66303.7797,
+          "ci_low": -77786.9739,
+          "ci_high": -56224.1231,
+          "significant": true
+        },
+        "cost_usd": {
+          "n_cases": 30,
+          "baseline_mean": 0.0,
+          "candidate_mean": 0.0,
+          "difference": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "significant": false
+        }
+      }
+    },
+    {
+      "key": "router-b-llm-kb",
+      "question": "RAG + router vs no RAG, knowledge-base questions (model B)",
+      "baseline": "llm-b-baseline",
+      "candidate": "rag-b-router",
+      "subset": "kb",
+      "metrics": {
+        "judge_score": {
+          "n_cases": 70,
+          "baseline_mean": 0.2532,
+          "candidate_mean": 0.9667,
+          "difference": 0.7135,
+          "ci_low": 0.6254,
+          "ci_high": 0.7952,
+          "significant": true
+        },
+        "checks_pass_rate": {
+          "n_cases": 70,
+          "baseline_mean": 0.1714,
+          "candidate_mean": 1.0,
+          "difference": 0.8286,
+          "ci_low": 0.7476,
+          "ci_high": 0.9048,
+          "significant": true
+        },
+        "latency_ms": {
+          "n_cases": 70,
+          "baseline_mean": 7344.8259,
+          "candidate_mean": 66786.2388,
+          "difference": 59441.4129,
+          "ci_low": 54240.0151,
+          "ci_high": 64968.6544,
+          "significant": true
+        },
+        "cost_usd": {
+          "n_cases": 70,
+          "baseline_mean": 0.0,
+          "candidate_mean": 0.0,
+          "difference": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "significant": false
+        }
+      }
+    },
+    {
+      "key": "router-b-llm-general",
+      "question": "RAG + router vs no RAG, general questions (model B)",
+      "baseline": "llm-b-baseline",
+      "candidate": "rag-b-router",
+      "subset": "general",
+      "metrics": {
+        "judge_score": {
+          "n_cases": 30,
+          "baseline_mean": 1.0,
+          "candidate_mean": 1.0,
+          "difference": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "significant": false
+        },
+        "checks_pass_rate": {
+          "n_cases": 30,
+          "baseline_mean": 1.0,
+          "candidate_mean": 1.0,
+          "difference": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "significant": false
+        },
+        "latency_ms": {
+          "n_cases": 30,
+          "baseline_mean": 6309.6326,
+          "candidate_mean": 2956.088,
+          "difference": -3353.5446,
+          "ci_low": -4795.9034,
+          "ci_high": -1706.3402,
+          "significant": true
+        },
+        "cost_usd": {
+          "n_cases": 30,
+          "baseline_mean": 0.0,
+          "candidate_mean": 0.0,
+          "difference": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "significant": false
+        }
+      }
     }
   ],
   "calibration": {
@@ -1096,7 +1706,7 @@
           "correctness",
           "no_hallucination"
         ],
-        "judged_results": 1797,
+        "judged_results": 2391,
         "judge_vs_human": {
           "n": 30,
           "percent": 0.5,
@@ -1168,7 +1778,27 @@
     "RAG vs no RAG, knowledge-base questions (model B): latency (s) 55.19 vs 7.34, difference +47.84 (95% CI 43.65 to 52.19, 70 paired cases): a significant difference.",
     "RAG vs no RAG, general questions (model B): judge score 0.33 vs 1.00, difference -0.67 (95% CI -0.67 to -0.67, 30 paired cases): a significant difference.",
     "RAG vs no RAG, general questions (model B): latency (s) 69.26 vs 6.31, difference +62.95 (95% CI 52.93 to 74.50, 30 paired cases): a significant difference.",
+    "RAG + router vs plain RAG, knowledge-base questions (model A): judge score 0.95 vs 0.95, difference -0.00 (95% CI -0.00 to 0.00, 70 paired cases): not significant (the interval includes 0).",
+    "RAG + router vs plain RAG, knowledge-base questions (model A): latency (s) 87.00 vs 46.71, difference +40.29 (95% CI 34.03 to 46.33, 70 paired cases): a significant difference.",
+    "RAG + router vs plain RAG, general questions (model A): judge score 1.00 vs 0.33, difference +0.67 (95% CI 0.67 to 0.67, 30 paired cases): a significant difference.",
+    "RAG + router vs plain RAG, general questions (model A): latency (s) 22.76 vs 95.84, difference -73.08 (95% CI -87.21 to -59.57, 30 paired cases): a significant difference.",
+    "RAG + router vs no RAG, knowledge-base questions (model A): judge score 0.95 vs 0.32, difference +0.63 (95% CI 0.58 to 0.68, 70 paired cases): a significant difference.",
+    "RAG + router vs no RAG, knowledge-base questions (model A): latency (s) 87.00 vs 3.69, difference +83.30 (95% CI 78.71 to 88.06, 70 paired cases): a significant difference.",
+    "RAG + router vs no RAG, general questions (model A): judge score 1.00 vs 1.00, difference +0.00 (95% CI 0.00 to 0.00, 30 paired cases): not significant (the interval includes 0).",
+    "RAG + router vs no RAG, general questions (model A): latency (s) 22.76 vs 1.02, difference +21.74 (95% CI 17.60 to 25.93, 30 paired cases): a significant difference.",
+    "RAG + router vs plain RAG, knowledge-base questions (model B): judge score 0.97 vs 0.97, difference +0.00 (95% CI 0.00 to 0.00, 70 paired cases): not significant (the interval includes 0).",
+    "RAG + router vs plain RAG, knowledge-base questions (model B): latency (s) 66.79 vs 55.19, difference +11.60 (95% CI 5.61 to 17.70, 70 paired cases): a significant difference.",
+    "RAG + router vs plain RAG, general questions (model B): judge score 1.00 vs 0.33, difference +0.67 (95% CI 0.67 to 0.67, 30 paired cases): a significant difference.",
+    "RAG + router vs plain RAG, general questions (model B): latency (s) 2.96 vs 69.26, difference -66.30 (95% CI -77.79 to -56.22, 30 paired cases): a significant difference.",
+    "RAG + router vs no RAG, knowledge-base questions (model B): judge score 0.97 vs 0.25, difference +0.71 (95% CI 0.63 to 0.80, 70 paired cases): a significant difference.",
+    "RAG + router vs no RAG, knowledge-base questions (model B): latency (s) 66.79 vs 7.34, difference +59.44 (95% CI 54.24 to 64.97, 70 paired cases): a significant difference.",
+    "RAG + router vs no RAG, general questions (model B): judge score 1.00 vs 1.00, difference +0.00 (95% CI 0.00 to 0.00, 30 paired cases): not significant (the interval includes 0).",
+    "RAG + router vs no RAG, general questions (model B): latency (s) 2.96 vs 6.31, difference -3.35 (95% CI -4.80 to -1.71, 30 paired cases): a significant difference.",
     "Model B · baseline prompt · RAG: the judge returned no valid verdict for 3 results; they have no judge score.",
+    "Model A · baseline prompt · RAG + router: the router (threshold 0.62) sent 90 of 90 general answers and 0 of 210 knowledge-base answers to the bare model.",
+    "Model A · baseline prompt · RAG + router: the judge returned no valid verdict for 1 results; they have no judge score.",
+    "Model B · baseline prompt · RAG + router: the router (threshold 0.62) sent 90 of 90 general answers and 0 of 208 knowledge-base answers to the bare model.",
+    "Model B · baseline prompt · RAG + router: the judge returned no valid verdict for 3 results; they have no judge score.",
     "Rubric v1: judge and human agree on 40% of 30 labelled results (Cohen's kappa 0.01, slight).",
     "Rubric v2: judge and human agree on 50% of 30 labelled results (Cohen's kappa 0.14, slight)."
   ]

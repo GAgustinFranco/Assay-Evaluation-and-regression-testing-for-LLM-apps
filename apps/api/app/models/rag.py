@@ -103,6 +103,9 @@ class RagQuery(Base):
     grounded: Mapped[bool] = mapped_column(Boolean)
     verdict_reason: Mapped[str] = mapped_column(Text, default="")
     attempts: Mapped[int] = mapped_column(Integer)
+    # T26 router: "kb" (grounded path) or "direct" (bare model); None when no router ran.
+    route: Mapped[str | None] = mapped_column(String(16))
+    top_similarity: Mapped[float | None] = mapped_column(Float)  # the router's signal
     llm_provider: Mapped[str] = mapped_column(String(50))
     llm_model: Mapped[str] = mapped_column(String(200))
     judge_provider: Mapped[str] = mapped_column(String(50))
