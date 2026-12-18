@@ -5,11 +5,9 @@ from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import Float, bindparam, cast, select
 from sqlalchemy.dialects import postgresql, sqlite
 
 from app.core.config import Settings
-from app.models import RagChunk
 from app.providers.http import HttpTransport, RetryPolicy
 from app.rag.chunking import ChunkingStrategy, chunk_document, fixed_chunks, recursive_chunks
 from app.rag.fusion import reciprocal_rank_fusion
@@ -129,12 +127,3 @@ def test_vector_type_uses_pgvector_text_on_postgres_and_json_elsewhere() -> None
     assert vector.process_result_value("[1,0.5]", pg) == [1.0, 0.5]
     assert vector.process_result_value(None, pg) is None
     assert vector.load_dialect_impl(pg).compile(dialect=pg) == "vector"
-
-
-def test_vector_search_sql_compiles_for_pgvector() -> None:
-    distance = RagChunk.embedding.op("<=>", return_type=Float())(
-        cast(bindparam("q", [0.1], type_=Vector()), Vector())
-    )
-    pg = postgresql.dialect()  # type: ignore[no-untyped-call]
-    sql = str(select(RagChunk.id).order_by(distance).compile(dialect=pg))
-    assert "rag_chunks.embedding <=> CAST(%(q)s AS vector)" in sql

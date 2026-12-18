@@ -1,6 +1,7 @@
 """Database side of RAG: ingest documents and run the two first-stage retrievers.
 
-On Postgres, both retrievers run in SQL: pgvector's `<=>` (cosine distance) and full-text search
+On Postgres, both retrievers run in SQL: pgvector's `<=>` (cosine distance, through a per-dimension
+HNSW index, see `ann`) and full-text search
 over the generated `content_tsv` column. On SQLite (tests) the same functions fall back to exact
 cosine (numpy) and BM25 in Python, so tests stay offline while exercising the same pipeline.
 """
@@ -9,18 +10,19 @@ import hashlib
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 import numpy as np
-from sqlalchemy import Float, Uuid, bindparam, cast, func, select, text
+from sqlalchemy import Uuid, bindparam, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import RagChunk, RagCollection, RagDocument
 from app.providers.base import Provider
+from app.rag import ann
 from app.rag.chunking import ChunkingStrategy, chunk_document
 from app.rag.fusion import reciprocal_rank_fusion
 from app.rag.lexical import bm25_scores, tokenize
 from app.rag.rerank import Reranker
-from app.rag.vector import Vector
 
 EMBED_BATCH_SIZE = 32
 
@@ -84,6 +86,8 @@ async def ingest_document(
         raise DimensionMismatchError(f"embedding sizes {sorted(sizes)} do not match")
     if vectors:
         collection.dimensions = len(vectors[0])
+        if _is_postgres(session):
+            await ann.ensure_index(session, collection.dimensions)
 
     document = RagDocument(
         id=uuid.uuid4(),
@@ -114,22 +118,35 @@ def _is_postgres(session: AsyncSession) -> bool:
     return session.get_bind().dialect.name == "postgresql"
 
 
+async def _pg_nearest(
+    session: AsyncSession, collection_id: uuid.UUID, query_vector: list[float], limit: int
+) -> list[tuple[uuid.UUID, float]]:
+    """(chunk id, cosine distance), best first, through the HNSW index of the vector's size."""
+    await ann.configure_search(session, limit)
+    result = await session.execute(
+        ann.nearest_sql(len(query_vector)),
+        {"query": query_vector, "collection_id": collection_id, "limit": limit},
+    )
+    return [(row[0], float(row[1])) for row in result]
+
+
+def _cosine_similarities(embeddings: Sequence[list[float]], query_vector: list[float]) -> Any:
+    matrix = np.array(embeddings, dtype=float)
+    query = np.array(query_vector, dtype=float)
+    norms = np.linalg.norm(matrix, axis=1) * (np.linalg.norm(query) or 1.0)
+    return matrix @ query / np.where(norms == 0, 1.0, norms)
+
+
 async def vector_search(
     session: AsyncSession, collection_id: uuid.UUID, query_vector: list[float], limit: int
 ) -> list[uuid.UUID]:
-    """Chunk ids by cosine similarity to the query vector, best first."""
+    """Chunk ids by cosine similarity to the query vector, best first.
+
+    Approximate (HNSW) on Postgres, exact (numpy) elsewhere.
+    """
     if _is_postgres(session):
-        # Exact scan (no ANN index: the column has no fixed dimension). Fine for small corpora.
-        distance = RagChunk.embedding.op("<=>", return_type=Float())(
-            cast(bindparam("query_vector", query_vector, type_=Vector()), Vector())
-        )
-        statement = (
-            select(RagChunk.id)
-            .where(RagChunk.collection_id == collection_id)
-            .order_by(distance, RagChunk.id)
-            .limit(limit)
-        )
-        return list(await session.scalars(statement))
+        nearest = await _pg_nearest(session, collection_id, query_vector, limit)
+        return [chunk_id for chunk_id, _ in nearest]
 
     rows = (
         await session.execute(
@@ -138,10 +155,7 @@ async def vector_search(
     ).all()
     if not rows:
         return []
-    matrix = np.array([row.embedding for row in rows], dtype=float)
-    query = np.array(query_vector, dtype=float)
-    norms = np.linalg.norm(matrix, axis=1) * (np.linalg.norm(query) or 1.0)
-    similarity = matrix @ query / np.where(norms == 0, 1.0, norms)
+    similarity = _cosine_similarities([row.embedding for row in rows], query_vector)
     order = np.argsort(-similarity, kind="stable")[:limit]
     return [rows[i].id for i in order]
 
@@ -154,13 +168,8 @@ async def top_similarity(
     The RAG router's signal: how close the knowledge base gets to the question at all.
     """
     if _is_postgres(session):
-        distance = RagChunk.embedding.op("<=>", return_type=Float())(
-            cast(bindparam("query_vector", query_vector, type_=Vector()), Vector())
-        )
-        nearest = await session.scalar(
-            select(func.min(distance)).where(RagChunk.collection_id == collection_id)
-        )
-        return None if nearest is None else 1.0 - float(nearest)  # cosine distance = 1 - sim
+        nearest = await _pg_nearest(session, collection_id, query_vector, 1)
+        return 1.0 - nearest[0][1] if nearest else None  # cosine distance = 1 - similarity
 
     embeddings = list(
         await session.scalars(
@@ -169,10 +178,7 @@ async def top_similarity(
     )
     if not embeddings:
         return None
-    matrix = np.array(embeddings, dtype=float)
-    query = np.array(query_vector, dtype=float)
-    norms = np.linalg.norm(matrix, axis=1) * (np.linalg.norm(query) or 1.0)
-    return float(np.max(matrix @ query / np.where(norms == 0, 1.0, norms)))
+    return float(np.max(_cosine_similarities(embeddings, query_vector)))
 
 
 # OR of the query terms, ranked by cover density; english config stems "refunds" -> "refund".
