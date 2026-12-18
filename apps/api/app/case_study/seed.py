@@ -41,6 +41,16 @@ from app.services.datasets import CaseIn
 from app.services.rubrics import Criterion, dump_criteria
 
 RUBRIC_NAME = "case-study-judge"
+CASE_STUDY_DESCRIPTION = (
+    "Case study: support questions about Larkspur Cycles (a fictional company, answerable only "
+    "from its knowledge base) and general-knowledge questions."
+)
+# Starts empty; the dataset page samples the RAG runs' stored traces into it (online eval).
+SAMPLES_DATASET = "Production samples"
+SAMPLES_DESCRIPTION = (
+    "Online eval: cases sampled from stored RAG traces. Their expected answers are production "
+    "answers, i.e. candidate references to review before trusting them."
+)
 
 
 class SeedError(RuntimeError):
@@ -86,7 +96,13 @@ def _same_cases(stored: Sequence[CaseIn], wanted: Sequence[CaseIn]) -> bool:
 
 
 async def _dataset(
-    session: AsyncSession, project: Project, name: str, cases: Sequence[CaseIn], user: User
+    session: AsyncSession,
+    project: Project,
+    name: str,
+    cases: Sequence[CaseIn],
+    user: User,
+    *,
+    description: str = CASE_STUDY_DESCRIPTION,
 ) -> DatasetVersion:
     dataset = await session.scalar(
         select(Dataset).where(Dataset.project_id == project.id, Dataset.name == name)
@@ -95,8 +111,7 @@ async def _dataset(
         dataset = Dataset(
             project_id=project.id,
             name=name,
-            description="Case study: support questions about Larkspur Cycles (a fictional "
-            "company, answerable only from its knowledge base) and general-knowledge questions.",
+            description=description,
             holdout_fraction=0.0,  # every case is evaluated; no prompt is tuned on this data
             latest_version=0,
             checks=[],
@@ -212,6 +227,11 @@ async def seed(
     """Create whatever is missing and commit."""
     user, project = await _project(session, email, project_name)
     dataset_version = await _dataset(session, project, dataset_name, cases, user)
+    samples = await session.scalar(
+        select(Dataset).where(Dataset.project_id == project.id, Dataset.name == SAMPLES_DATASET)
+    )
+    if samples is None:  # created once; sampled cases added later are never reset
+        await _dataset(session, project, SAMPLES_DATASET, [], user, description=SAMPLES_DESCRIPTION)
     prompt_versions = {
         key: await _prompt(session, project, f"case-study-{key}", template, user)
         for key, template in PROMPTS.items()

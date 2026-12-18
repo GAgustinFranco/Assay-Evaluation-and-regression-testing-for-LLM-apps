@@ -22,7 +22,15 @@ from app.case_study.routing import route_accuracy, suggest_threshold
 from app.case_study.runner import backoff_delay, ensure_run, execute_pending
 from app.case_study.seed import SeedError, seed
 from app.core.config import Settings
-from app.models import DatasetVersion, HumanLabel, HumanLabelValue, Run, RunResult, RunStatus
+from app.models import (
+    DatasetVersion,
+    HumanLabel,
+    HumanLabelValue,
+    RagQuery,
+    Run,
+    RunResult,
+    RunStatus,
+)
 from app.providers.base import Generation, ProviderError, StreamEvent
 from app.providers.fake import FakeProvider
 from app.services.prompts import extract_variables
@@ -278,10 +286,13 @@ async def test_run_executes_every_slot_writes_the_report_and_is_idempotent(
     assert report["findings"][0].startswith("These results come from the offline fake provider")
     assert report["findings"][-1].startswith("No human labels yet")
 
+    # RAG runs store their traces, so the dataset page can sample them (online eval).
+    assert await _count(db_app, RagQuery) == 80  # 4 RAG runs x 10 cases x 2 repetitions
+
     runs, results = await _count(db_app, Run), await _count(db_app, RunResult)
     again = await run_case_study(settings, fake_config(), options)
     assert (await _count(db_app, Run), await _count(db_app, RunResult)) == (runs, results)
-    assert await _count(db_app, DatasetVersion) == 1
+    assert await _count(db_app, DatasetVersion) == 2  # case study + empty "Production samples"
     assert [r["run_id"] for r in again["runs"]] == [r["run_id"] for r in report["runs"]]
 
     # A human label on a judged result appears in the calibration table of `report`.

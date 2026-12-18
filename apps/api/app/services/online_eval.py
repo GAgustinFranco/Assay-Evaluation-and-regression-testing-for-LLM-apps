@@ -21,7 +21,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Dataset, DatasetVersion, RagQuery
-from app.services.datasets import CaseIn, VersionMode, case_key, create_version, latest_cases
+from app.services.datasets import (
+    CaseIn,
+    VersionMode,
+    case_key,
+    create_version,
+    latest_cases,
+    question_key,
+)
 
 # Safety cap on how many traces one request scores in memory.
 MAX_ELIGIBLE = 50_000
@@ -95,7 +102,10 @@ async def sample_traces(
     """Pick up to `size` new cases from matching traces; unless `dry_run`, add them as a new
     dataset version (MERGE: existing cases are kept unchanged). Flushes, does not commit."""
     traces = {trace.id: trace for trace in await eligible_traces(session, where)}
-    existing = {case_key(case) for case in await latest_cases(session, dataset)}
+    # Keys AND questions: a curated case with an explicit key ("kb-001") still blocks a trace
+    # asking the same question, whose case gets a question-hash key.
+    current = await latest_cases(session, dataset)
+    existing = {case_key(case) for case in current} | {question_key(c.question) for c in current}
 
     picked_ids: list[uuid.UUID] = []
     cases: list[CaseIn] = []

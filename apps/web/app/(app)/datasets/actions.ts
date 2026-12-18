@@ -9,6 +9,7 @@ import { apiErrorMessage } from "@/lib/api/errors.ts";
 import { getServerApiClient } from "@/lib/auth/server.ts";
 import { importCsv, parseImportMode } from "@/lib/datasets.ts";
 import { failure, parseHoldoutPercent, success, textField, type FormState } from "@/lib/forms.ts";
+import { parseSampleForm, sampleSummary, sampleTraces, type SampleOut } from "@/lib/online-eval.ts";
 
 export async function createDataset(
   projectId: string,
@@ -68,4 +69,26 @@ export async function importDatasetCsv(
   if (!result.ok) return failure(result.error, result.rowErrors);
   refresh();
   return success(`Imported version ${result.version.version} with ${result.version.case_count} cases.`);
+}
+
+/** The sample panel's state: like FormState, plus the last sample (preview or created). */
+export interface SampleState {
+  error: string | null;
+  message: string | null;
+  result: SampleOut | null;
+}
+
+export async function sampleProductionTraces(
+  projectId: string,
+  datasetId: string,
+  _previous: SampleState,
+  formData: FormData,
+): Promise<SampleState> {
+  const parsed = parseSampleForm(formData);
+  if (!parsed.ok) return { error: parsed.error, message: null, result: null };
+  const client = await getServerApiClient();
+  const sampled = await sampleTraces(client, { projectId, datasetId, body: parsed.body });
+  if (!sampled.ok) return { error: sampled.error, message: null, result: null };
+  if (sampled.result.version) refresh(); // a new version: reload the versions and cases tables
+  return { error: null, message: sampleSummary(sampled.result), result: sampled.result };
 }

@@ -225,3 +225,11 @@ interview question with a short answer.
 - Trade-off: using the production answer as `expected_answer` makes cases cheap but "silver" (it may be wrong), so
   sampled cases are tagged `production` and must be reviewed; filtering `grounded=false` targets likely failures.
 - Q: Why not `ORDER BY random() LIMIT n`? A: not reproducible, and re-sampling later would pick a different set.
+
+## T30 — Online eval UI
+- Concepts: preview-then-commit with a `dry_run` flag (same code path, nothing saved); one form, two submit buttons,
+  read via `new FormData(form, submitter)`; server actions return a typed state that `useActionState` renders.
+- Trade-off: date inputs as whole UTC days ("to" inclusive -> exclusive `until` = next midnight) are simple and
+  server-timezone-proof, but cannot pick hours; fine for sampling windows.
+- Q: Why dedupe on the question as well as the key? A: curated cases often carry explicit keys (`kb-001`), so a key-only
+  check would re-add a question the dataset already covers, with a worse ("silver") reference.

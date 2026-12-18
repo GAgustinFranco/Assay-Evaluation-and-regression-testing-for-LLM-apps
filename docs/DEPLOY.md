@@ -60,7 +60,8 @@ uv run python -m app.case_study run --preset fake --email demo@assay.dev --out .
 
 This seeds the project "Case study (offline demo)": 100-case dataset, two prompts, rubric v1/v2, RAG knowledge
 base, and the 7 finished runs (2 models x 2 prompts, 2 RAG runs, 1 calibration run) with checks, judge scores
-and bootstrap CIs, so Runs, Compare, Review and Calibration have data. `--out` keeps the fake report away from
+and bootstrap CIs, so Runs, Compare, Review and Calibration have data. The RAG runs store their traces, and an
+empty "Production samples" dataset is created for the dataset page's "Sample production traces" panel (online eval). `--out` keeps the fake report away from
 `apps/web/content/case-study.json` (that file is for real-model results). Delete `demo-report.json` afterwards.
 The seed writes row by row to Neon, so from a machine far from the database it takes a while (about 1.5 hours
 from South America); keep the shell open until it prints `report written`.
