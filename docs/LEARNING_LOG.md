@@ -218,3 +218,10 @@ interview question with a short answer.
   returning fewer than k rows, and the router threshold may shift slightly vs the exact scan it was calibrated on.
 - Q: Why must the query repeat `embedding::vector(768)` and `vector_dims(...) = 768`? A: the planner only uses an
   expression/partial index when the query matches its expression and implies its predicate.
+
+## T29 — Online eval
+- Concepts: online eval closes the loop production -> dataset; hash-based sampling (`sha256(seed:id)`, keep the lowest)
+  is a reproducible random sample that stays stable as new traces arrive; dedupe by normalized-question key.
+- Trade-off: using the production answer as `expected_answer` makes cases cheap but "silver" (it may be wrong), so
+  sampled cases are tagged `production` and must be reviewed; filtering `grounded=false` targets likely failures.
+- Q: Why not `ORDER BY random() LIMIT n`? A: not reproducible, and re-sampling later would pick a different set.
