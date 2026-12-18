@@ -82,6 +82,9 @@ class Run(Base):
     total_cases: Mapped[int] = mapped_column(Integer)
     # Each case runs `repetitions` times; a run expects total_cases * repetitions results.
     repetitions: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    # T27 early stopping: the repetitions originally requested when the run stopped early (then
+    # `repetitions` holds the rounds actually executed); None = ran every repetition requested.
+    planned_repetitions: Mapped[int | None] = mapped_column(Integer)
     # Snapshot of the deterministic checks used (the dataset's defaults can change later).
     checks: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     # LLM-as-judge (optional): the rubric version and a judge model distinct from `model`.

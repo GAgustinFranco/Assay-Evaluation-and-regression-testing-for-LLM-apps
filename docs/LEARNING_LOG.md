@@ -203,3 +203,10 @@ interview question with a short answer.
 - Trade-off: a similarity threshold costs zero extra LLM calls and is deterministic and testable, but it depends on the
   embedding model and must be recalibrated; an LLM classifier is more semantic but adds a call and is nondeterministic.
 - Q: How do you prove a fix didn't regress the old case? A: re-run both slices and require the CI on KB questions to stay ~0.
+
+## T27 — Early stopping
+- Concepts: sequential (round-by-round) sampling; a case-level bootstrap CI is mostly between-case spread, so repetitions
+  only shrink the noise term sqrt(mean within-case variance / reps / cases); stop on "CI tight" or "noise negligible".
+- Trade-off: checking after full rounds wastes a few calls vs per-case stopping, but every case keeps the same number
+  of repetitions, so per-case means stay comparable and the paired comparisons stay valid.
+- Q: Does repeated peeking at a CI bias it? A: yes (optional stopping); a minimum, a fixed tolerance and few looks limit it.
