@@ -210,3 +210,11 @@ interview question with a short answer.
 - Trade-off: checking after full rounds wastes a few calls vs per-case stopping, but every case keeps the same number
   of repetitions, so per-case means stay comparable and the paired comparisons stay valid.
 - Q: Does repeated peeking at a CI bias it? A: yes (optional stopping); a minimum, a fixed tolerance and few looks limit it.
+
+## T28 — HNSW indexes
+- Concepts: HNSW is a layered proximity graph searched greedily (approximate kNN, tuned by m/ef_construction/ef_search);
+  pgvector indexes need a fixed size, so a dimension-less column gets one partial expression index per dimension.
+- Trade-off: ANN trades a little recall for sub-linear search; with filters (collection_id) iterative scans avoid
+  returning fewer than k rows, and the router threshold may shift slightly vs the exact scan it was calibrated on.
+- Q: Why must the query repeat `embedding::vector(768)` and `vector_dims(...) = 768`? A: the planner only uses an
+  expression/partial index when the query matches its expression and implies its predicate.

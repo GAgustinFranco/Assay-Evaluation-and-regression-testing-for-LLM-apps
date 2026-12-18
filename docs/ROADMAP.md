@@ -187,7 +187,16 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
   - Status: done offline with the fake provider; not yet measured on a real free-tier run. Queue-based API runs
     still enqueue every repetition at once.
 
-- [ ] **T28 [opt] HNSW indexes** (`feat/t28-hnsw-indexes`) — Approximate nearest-neighbour indexes per
+- [x] **T28 [opt] HNSW indexes** (`feat/t28-hnsw-indexes`) — Approximate nearest-neighbour indexes per
   embedding model instead of an exact scan.
+  - Done when: each embedding dimension in use gets a partial pgvector HNSW expression index
+    (`embedding::vector(n)` where `vector_dims(embedding) = n`; `halfvec` above 2000 dims, exact scan above
+    4000), created by migration 0018 for existing data and at ingestion for new sizes (idempotent, advisory
+    lock); `vector_search` and the router's `top_similarity` query through it (same expression, ordered by
+    distance alone, `ef_search >= limit`, iterative scans for the collection filter); SQLite keeps the exact
+    numpy path; offline tests cover DDL, query shape and creation, plus an opt-in Postgres test
+    (`ASSAY_TEST_PG_URL`) that checks EXPLAIN uses the index and matches the exact top-k.
+  - Status: verified on local pgvector 0.8.7: migration 0018 up/down/up built the 768 (`vector`) and 3072
+    (`halfvec`) indexes; the opt-in Postgres test passes (index used, top-5 equals the exact scan).
 
 - [ ] **T29 [opt] Online eval** (`feat/t29-online-eval`) — Sample production traces into datasets.
