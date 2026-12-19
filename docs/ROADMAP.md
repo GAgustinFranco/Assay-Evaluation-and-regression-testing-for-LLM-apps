@@ -207,4 +207,17 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
     the normalized question, skipping questions already in the dataset, repeats and blank answers; the cases are
     merged into a new immutable version (no version when nothing is new), with a `dry_run` preview; offline tests
     cover reproducibility, merge, skips, filters, validation and tenancy; no migration; web types regenerated.
-  - Status: API only (no web UI yet); sampled answers need human review before serving as gold references.
+  - Status: web UI added in T30; sampled answers need human review before serving as gold references.
+
+- [x] **T30 [opt] Online eval UI** (`feat/t30-online-eval-ui`) — Web UI for T29 trace sampling, shown in the demo video.
+  - Done when: the dataset page has a "Sample production traces" panel (collection, size, seed, time window,
+    grounded and route filters) that previews the sample (`dry_run`: eligible count, cases, skip counts) and then
+    creates the merged version; sampled `production` cases are visibly marked as candidate references to review;
+    the offline demo project has stored RAG traces so the panel shows data; `docs/VIDEO_SCRIPT.md` includes the
+    step within 60 s; lint, typecheck and web tests pass. Last planned task: the project is complete after it.
+  - Status: done. The panel's two buttons share one form (`intent` = preview/create); dates are whole UTC days
+    ("to" inclusive). Fix found on the demo: sampling also skips questions of curated cases with explicit keys
+    (`kb-001`), not only matching keys. The seed adds an empty "Production samples" dataset (so sampling never
+    touches the case-study dataset); verified end to end on an isolated local DB with the fake preset (80 traces,
+    preview then v2 with 10 cases marked "Candidate · review"). Known quirk: RAG-run traces store the rendered
+    prompt ("Answer the following question. Question: ...") as the question; ask-API traces store the raw question.

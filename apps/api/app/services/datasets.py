@@ -54,12 +54,15 @@ class CsvImportError(Exception):
         self.errors = errors
 
 
+def question_key(question: str) -> str:
+    """A hash of the normalized question (case and whitespace ignored)."""
+    normalized = " ".join(question.lower().split())
+    return "q-" + hashlib.sha256(normalized.encode()).hexdigest()[:16]
+
+
 def case_key(case: CaseIn) -> str:
     """Explicit key, or a hash of the normalized question (stable across re-imports)."""
-    if case.key:
-        return case.key
-    normalized = " ".join(case.question.lower().split())
-    return "q-" + hashlib.sha256(normalized.encode()).hexdigest()[:16]
+    return case.key or question_key(case.question)
 
 
 def ensure_unique_keys(cases: list[CaseIn]) -> list[CaseIn]:

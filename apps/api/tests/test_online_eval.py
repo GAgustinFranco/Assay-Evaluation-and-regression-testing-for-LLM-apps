@@ -146,6 +146,33 @@ async def test_existing_duplicate_and_blank_questions_are_skipped(
     assert repeat["cases"] == [] and repeat["version"] is None
 
 
+async def test_a_curated_case_with_an_explicit_key_still_blocks_its_question(
+    api: AsyncClient, db_app: FastAPI, owner: dict[str, Any], setup: dict[str, Any]
+) -> None:
+    pid, headers = owner["project_id"], owner["headers"]
+    keyed = await api.post(
+        f"/projects/{pid}/datasets",
+        json={
+            "name": "keyed",
+            "cases": [
+                {
+                    "key": "kb-001",
+                    "question": "Return window?",
+                    "expected_answer": "30 days",
+                    "category": "kb",
+                }
+            ],
+        },
+        headers=headers,
+    )
+    assert keyed.status_code == 201, keyed.text
+    await _add_traces(db_app, setup["collection_id"], {"question": "return  WINDOW?"})
+    url = f"/projects/{pid}/datasets/{keyed.json()['id']}/sample-traces"
+    body = {"collection_id": str(setup["collection_id"]), "dry_run": True}
+    result = (await api.post(url, json=body, headers=headers)).json()
+    assert result["skipped_existing"] == 1 and result["cases"] == []
+
+
 async def test_filters_by_window_groundedness_and_route(
     api: AsyncClient, db_app: FastAPI, setup: dict[str, Any]
 ) -> None:
