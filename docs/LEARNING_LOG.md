@@ -233,3 +233,11 @@ interview question with a short answer.
   server-timezone-proof, but cannot pick hours; fine for sampling windows.
 - Q: Why dedupe on the question as well as the key? A: curated cases often carry explicit keys (`kb-001`), so a key-only
   check would re-add a question the dataset already covers, with a worse ("silver") reference.
+
+## T31 — Design foundation
+- Concepts: CSS custom properties as design tokens (one `:root` block, overridden in `prefers-color-scheme: dark`);
+  `next/font` self-hosts fonts at build time and exposes them as CSS variables; `:focus-visible` rings; `tabular-nums`.
+- Trade-off: global element styles (inputs, selects) restyle every page at once without touching TSX, but any
+  page-specific control must now override them instead of starting from browser defaults.
+- Q: Why keep the accent apart from status colors? A: "selected" (gold) must never be read as "passed" (green);
+  status is also always shown as text in a badge, never color alone.
