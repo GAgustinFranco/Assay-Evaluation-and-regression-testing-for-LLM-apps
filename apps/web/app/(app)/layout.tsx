@@ -1,34 +1,37 @@
 // Layout for every signed-in page. "(app)" is a route group: it groups routes under this layout
 // without adding a URL segment.
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { getCurrentUser } from "@/lib/auth/server.ts";
 import { getProjectContext } from "@/lib/projects-server.ts";
 
-import { logout } from "../login/actions.ts";
+import { BrandLockup } from "../_components/brand.tsx";
 import { NavLinks } from "./nav-links.tsx";
 import { ProjectSwitcher } from "./project-switcher.tsx";
+import { ShellFrame } from "./shell-frame.tsx";
+import { UserMenu } from "./user-menu.tsx";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const [user, { projects, current }] = await Promise.all([getCurrentUser(), getProjectContext()]);
   return (
-    <div className="shell">
-      <aside className="sidebar">
-        <p className="brand">Assay</p>
-        <NavLinks />
-      </aside>
-      <div className="content">
-        <header className="topbar">
+    <ShellFrame
+      sidebar={
+        <>
+          <Link href="/" className="brand" aria-label="Assay home">
+            <BrandLockup />
+          </Link>
+          <NavLinks />
+        </>
+      }
+      topbar={
+        <>
           {current && <ProjectSwitcher projects={projects} currentId={current.id} />}
-          <span className="muted">{user.email}</span>
-          <form action={logout}>
-            <button type="submit" className="link-button">
-              Sign out
-            </button>
-          </form>
-        </header>
-        <main>{children}</main>
-      </div>
-    </div>
+          <UserMenu email={user.email} />
+        </>
+      }
+    >
+      {children}
+    </ShellFrame>
   );
 }

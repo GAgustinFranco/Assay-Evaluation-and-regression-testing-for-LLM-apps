@@ -236,7 +236,7 @@ T31 tokens, keep `lib/` logic and tests intact, verify in the browser (light + d
     tokens (color incl. dark mode, type scale with a deliberate font via `next/font`, spacing, radius, shadow,
     motion with `prefers-reduced-motion`); base primitives restyled: button variants, inputs/selects, labels,
     cards, tables (tabular numbers), badges, code blocks, focus-visible rings; every page still renders.
-- [ ] **T32 [opt] App shell and login** (`feat/t32-ui-shell`) — Sidebar, top bar, navigation, project switcher,
+- [x] **T32 [opt] App shell and login** (`feat/t32-ui-shell`) — Sidebar, top bar, navigation, project switcher,
   login page.
   - Done when: the shell has clear hierarchy (brand, grouped nav with active state, user menu), skip link,
     page header pattern (title + description + actions) reused by every page, responsive collapse on mobile;

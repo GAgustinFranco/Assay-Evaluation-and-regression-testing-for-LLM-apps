@@ -8,7 +8,7 @@ export function ProjectSwitcher({ projects, currentId }: { projects: ProjectOpti
   return (
     <form action={selectProject} className="project-switcher">
       <label>
-        <span className="muted">Project</span>{" "}
+        <span className="project-switcher-label">Project</span>
         {/* requestSubmit sends the form as if its submit button was clicked. */}
         <select
           name="project_id"
