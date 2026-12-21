@@ -241,3 +241,11 @@ interview question with a short answer.
   page-specific control must now override them instead of starting from browser defaults.
 - Q: Why keep the accent apart from status colors? A: "selected" (gold) must never be read as "passed" (green);
   status is also always shown as text in a badge, never color alone.
+
+## T32 — App shell and login
+- Concepts: a server layout passes server-rendered nodes as props to a small client `ShellFrame` that owns only the
+  mobile drawer state; `<details>/<summary>` gives a no-JS, keyboard-accessible account menu; skip link + `tabIndex={-1}` on `<main>`.
+- Trade-off: the drawer hides with `visibility` (out of tab order, no inert polyfill) instead of a full focus trap:
+  simpler, Escape and backdrop close it, but Tab can still leave the open drawer.
+- Q: Why a `PageHeader` component instead of styling each `<h1>`? A: one h1 + description + actions slot per page
+  keeps hierarchy and spacing identical everywhere, and later pages only pass props.
