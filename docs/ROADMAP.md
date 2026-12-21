@@ -221,3 +221,43 @@ flows; no LangChain model wrappers, LangSmith, Qdrant/Pinecone, MinIO/S3; keep i
     touches the case-study dataset); verified end to end on an isolated local DB with the fake preset (80 traces,
     preview then v2 with 10 cases marked "Candidate · review"). Known quirk: RAG-run traces store the rendered
     prompt ("Answer the following question. Question: ...") as the question; ask-API traces store the raw question.
+
+## UI polish
+
+Goal: make `apps/web` look and feel like a professional product, one area per session. Skills: `frontend-design`
+(visual direction), `ui-ux-pro-max` (reference lookups; run its scripts with `uv run --no-project python ...`),
+Emil Kowalski skills (`emil-design-eng`, `break-ui`, `fix-layout-shift`), `web-design-guidelines` (audit).
+Rules for every task: keep plain CSS (no Tailwind/UI kit unless a task says so), no new deps without need, reuse the
+T31 tokens, keep `lib/` logic and tests intact, verify in the browser (light + dark, desktop + mobile width).
+
+- [x] **T31 [opt] Design foundation** (`feat/ui-polish`) — Visual direction and design tokens for the whole app.
+  - Done when: a short design plan (palette, type, spacing, radius, motion, principles) is written in
+    `apps/web/DESIGN.md` and reviewed against generic "AI app" defaults; `globals.css` is reorganized around the
+    tokens (color incl. dark mode, type scale with a deliberate font via `next/font`, spacing, radius, shadow,
+    motion with `prefers-reduced-motion`); base primitives restyled: button variants, inputs/selects, labels,
+    cards, tables (tabular numbers), badges, code blocks, focus-visible rings; every page still renders.
+- [ ] **T32 [opt] App shell and login** (`feat/t32-ui-shell`) — Sidebar, top bar, navigation, project switcher,
+  login page.
+  - Done when: the shell has clear hierarchy (brand, grouped nav with active state, user menu), skip link,
+    page header pattern (title + description + actions) reused by every page, responsive collapse on mobile;
+    login page matches the design.
+- [ ] **T33 [opt] Runs and dashboard UI** (`feat/t33-ui-runs`) — Runs list, run detail, charts.
+  - Done when: runs list and detail use the page header and table patterns; status badges, progress and
+    metrics (quality, CIs, latency, cost) read at a glance; Recharts styled with the tokens (axes, tooltips,
+    dark mode); empty, loading and error states designed.
+- [ ] **T34 [opt] Datasets and prompts UI** (`feat/t34-ui-datasets-prompts`) — Lists, detail pages, version diff,
+  CSV import and trace-sampling forms.
+  - Done when: lists, forms and version diff follow the patterns; forms have inline errors and pending states;
+    long content (questions, prompts) truncates or wraps cleanly; empty states guide the next action.
+- [ ] **T35 [opt] Compare, review and calibration UI** (`feat/t35-ui-compare-review`) — Comparator, blind
+  review and calibration pages.
+  - Done when: side-by-side pairs are easy to scan, review keyboard shortcuts are visible, the confusion matrix
+    and agreement numbers are legible; all three follow the patterns.
+- [ ] **T36 [opt] Playground and case study UI** (`feat/t36-ui-playground-case-study`) — Streaming playground and
+  public case-study page.
+  - Done when: playground streaming output, token/cost info and controls are polished; the case-study page
+    reads as a portfolio showcase (hero, findings, charts) and works on mobile.
+- [ ] **T37 [opt] UI audit and hardening** (`feat/t37-ui-audit`) — Final review pass over all pages.
+  - Done when: `web-design-guidelines` audit findings are fixed or justified; `break-ui` worst-case data checked on
+    key tables; no layout shift on load; accessibility basics (labels, focus, contrast, headings) verified;
+    screenshots of every page in light and dark mode reviewed; lint, typecheck and web tests pass.
