@@ -35,6 +35,6 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 }
 
 export const config = {
-  // Every page except the login page, the public case study and static assets.
-  matcher: ["/((?!login|case-study|_next/static|_next/image|favicon.ico).*)"],
+  // Every page except the login page, the public case study, static assets and the tab icons.
+  matcher: ["/((?!login|case-study|_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png).*)"],
 };

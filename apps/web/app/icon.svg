@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- The touchstone and gold streak of app/_components/brand.tsx, with a thicker streak to read at 16px. -->
+  <rect x="0.5" y="0.5" width="31" height="31" rx="7" fill="#1a2421" stroke="#4a5a54"/>
+  <path d="M9 23 23 9" fill="none" stroke="#dda640" stroke-width="5.5" stroke-linecap="round"/>
+</svg>
