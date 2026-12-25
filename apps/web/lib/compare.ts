@@ -112,6 +112,47 @@ export function sideFailed(results: RunResult[]): boolean {
   return results.some((result) => result.status === "failed" || result.checks_passed === false);
 }
 
+/** One answer of a side, with every repetition (1-based) that gave exactly that answer. */
+export interface Answer {
+  /** null when the generation failed; the reason is only shown with the run, because it can name the provider. */
+  text: string | null;
+  repetitions: number[];
+}
+
+/** Repetitions both runs have. Showing more on one side would tell the runs apart. */
+export function sharedRepetitions(pair: CasePair): number {
+  return Math.min(pair.baseline.length, pair.candidate.length);
+}
+
+/** The first `count` repetitions with equal answers merged, in the order they first appear. */
+export function groupAnswers(results: readonly RunResult[], count: number): Answer[] {
+  const groups = new Map<string | null, Answer>();
+  results.slice(0, count).forEach((result, index) => {
+    const text = result.status === "failed" ? null : result.output;
+    const group = groups.get(text) ?? { text, repetitions: [] };
+    group.repetitions.push(index + 1);
+    groups.set(text, group);
+  });
+  return [...groups.values()];
+}
+
+/** "All 3 repetitions", "Repetition 2" or "Repetitions 1 and 3"; null when there is only one to talk about. */
+export function repetitionsLabel(repetitions: readonly number[], total: number): string | null {
+  if (total < 2) return null;
+  if (repetitions.length === total) return total === 2 ? "Both repetitions" : `All ${total} repetitions`;
+  if (repetitions.length === 1) return `Repetition ${repetitions[0]}`;
+  return `Repetitions ${repetitions.slice(0, -1).join(", ")} and ${repetitions.at(-1)}`;
+}
+
+const LOWER_IS_BETTER = new Set(["latency_ms", "cost_usd"]);
+
+/** What an interval of candidate minus baseline says, in words. */
+export function readDifference(metric: { name: string; difference: number; significant: boolean }): string {
+  if (!metric.significant) return "No clear difference";
+  const better = LOWER_IS_BETTER.has(metric.name) ? metric.difference < 0 : metric.difference > 0;
+  return better ? "Candidate is better" : "Candidate is worse";
+}
+
 export interface CompareFilter {
   category: string | null;
   failedOnly: boolean;
@@ -127,9 +168,11 @@ function first(value: QueryValue): string {
 export interface CompareQuery extends CompareFilter {
   baseline: string | null;
   candidate: string | null;
+  /** The totals are only read and sent when asked for. */
+  totals: boolean;
 }
 
-/** Reads `?baseline=&candidate=&category=&failed=1&unrated=1`. */
+/** Reads `?baseline=&candidate=&category=&failed=1&unrated=1&totals=1`. */
 export function parseCompareQuery(query: Record<string, QueryValue>): CompareQuery {
   return {
     baseline: first(query.baseline) || null,
@@ -137,7 +180,22 @@ export function parseCompareQuery(query: Record<string, QueryValue>): CompareQue
     category: first(query.category) || null,
     failedOnly: first(query.failed) === "1",
     unratedOnly: first(query.unrated) === "1",
+    totals: first(query.totals) === "1",
   };
+}
+
+/** URL of a comparison view; the inverse of `parseCompareQuery`, plus the page of cases. */
+export function compareHref(view: Partial<CompareQuery> & { page?: number }): string {
+  const query = new URLSearchParams();
+  if (view.baseline) query.set("baseline", view.baseline);
+  if (view.candidate) query.set("candidate", view.candidate);
+  if (view.category) query.set("category", view.category);
+  if (view.failedOnly) query.set("failed", "1");
+  if (view.unratedOnly) query.set("unrated", "1");
+  if (view.totals) query.set("totals", "1");
+  if (view.page && view.page > 1) query.set("page", String(view.page));
+  const text = query.toString();
+  return `/compare${text && `?${text}`}`;
 }
 
 /** "Failed" keeps cases where either run failed, the ones most worth a human look. */

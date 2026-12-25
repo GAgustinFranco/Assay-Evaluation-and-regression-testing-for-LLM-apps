@@ -365,7 +365,8 @@ label.button {
   cursor: pointer;
 }
 
-label.button:has(input:checked) {
+label.button:has(input:checked),
+.button[aria-pressed="true"] {
   border-color: var(--accent);
   background: var(--accent-bg);
   color: var(--text);
@@ -2590,40 +2591,504 @@ main:has([data-pending="true"]) .case-table {
   text-align: right;
 }
 
-/* Compare: blind A/B pairs */
-.pair-header {
+/* Forms that choose what a page shows: labels above, one button at the end of the line. */
+.picker {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
+  flex-wrap: wrap;
+  align-items: flex-end;
   gap: var(--space-3);
 }
 
-.pair-header h3 {
-  margin: 0 0 var(--space-2);
+.picker-field {
+  display: grid;
+  flex: 0 1 360px;
+  gap: var(--space-1);
+  min-width: 0;
+  font-size: var(--text-sm);
+  font-weight: 500;
 }
 
-.pair-side h4 {
-  margin: var(--space-2) 0;
+.picker-field select,
+.picker-field input {
+  width: 100%;
+  min-width: 0;
+}
+
+.picker-number {
+  flex: 0 0 96px;
+}
+
+.picker-skeleton {
+  height: var(--control-height);
+}
+
+.picker + .section,
+.picker + .empty-state,
+.picker + .callout {
+  margin-top: var(--space-6);
+}
+
+/* A checkbox and its text, inside or outside a form. */
+.check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+}
+
+/* A long category would stretch its label over the line and push the other filters away. */
+.inline-form label:has(select) {
+  max-width: 360px;
+}
+
+/* Compare: one sheet per case. The two answers share a rule, so the eye crosses from one to the other. */
+.pair {
+  margin-bottom: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.pair-list {
+  transition: opacity var(--duration-fast) ease;
+}
+
+main:has(.section [data-pending="true"]) .pair-list {
+  opacity: 0.5;
+  transition-delay: 200ms;
+}
+
+.pair-header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+
+.pair-header :is(h2, h3) {
+  margin: 0;
+}
+
+.pair > .pair-header {
+  padding: var(--space-4) var(--space-5) var(--space-2);
+}
+
+/* The mono face ships in one weight: bold would be smeared by the browser. */
+.pair-header h3 {
+  font-size: var(--text-base);
+  font-weight: 400;
+}
+
+/* Its second column starts where answer B does. */
+.pair > .case-question {
+  column-gap: calc(var(--space-5) * 2 + 1px);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 0 var(--space-5) var(--space-4);
+}
+
+.pair-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-block: 1px solid var(--border);
+}
+
+.answer {
+  min-width: 0;
+  padding: var(--space-4) var(--space-5);
+  box-shadow: inset 0 3px 0 transparent;
+}
+
+.answer + .answer {
+  border-left: 1px solid var(--border);
+}
+
+.answer[data-picked] {
+  box-shadow: inset 0 3px 0 var(--accent);
+}
+
+.answer h4 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-lg);
+}
+
+.answer h3 {
+  margin: 0 0 var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.answer-text + .answer-text {
+  margin-top: var(--space-4);
+}
+
+.answer p:last-child {
+  margin-bottom: 0;
 }
 
 .pick-form {
-  margin: var(--space-3) 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-4) var(--space-5);
 }
 
-/* Confusion matrix: cell shading = the cell's share of its row (--share, 0..1). */
-.matrix caption {
-  text-align: left;
-  font-weight: 600;
-  padding-bottom: var(--space-1);
+.pick-buttons {
+  display: flex;
+  gap: var(--space-2);
 }
 
-.matrix .matrix-cell {
+.pick-after {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control-height);
+}
+
+.pick-after .link-button {
+  flex: none;
+}
+
+.pair-reveal {
+  border-bottom: none;
+}
+
+.reveal {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+  font-size: var(--text-sm);
+}
+
+.reveal + .reveal {
+  border-left: 1px solid var(--border);
+}
+
+.reveal > div {
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.reveal dt {
+  color: var(--muted);
+}
+
+.reveal dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Compare: totals */
+.totals-head {
+  align-items: center;
+  margin-top: 0;
+  margin-bottom: var(--space-2);
+}
+
+.totals-head h2 {
+  margin-top: 0;
+}
+
+.differences {
+  table-layout: fixed;
+}
+
+.differences thead th:nth-child(1) {
+  width: 17%;
+}
+
+.differences thead th:nth-child(2),
+.differences thead th:nth-child(3) {
+  width: 96px;
+}
+
+.differences thead th:nth-child(5) {
+  width: 168px;
+}
+
+.differences thead th:nth-child(6) {
+  width: 156px;
+}
+
+.differences tbody tr > * {
+  height: 57px;
+  vertical-align: middle;
+}
+
+.differences .num {
+  white-space: nowrap;
+}
+
+.difference-interval > * {
+  display: block;
+}
+
+.differences .streak-ends {
+  white-space: nowrap;
+}
+
+.streak-zero {
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  border-left: 1.5px dashed var(--muted);
+}
+
+/* Review: one output, one decision. The label bar stays in reach while a long output scrolls behind it. */
+.review-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-5);
+  margin: var(--space-6) 0 var(--space-3);
+}
+
+.last-label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.review-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.review-item > .pair-header {
+  justify-content: space-between;
+  padding: var(--space-4) var(--space-5) var(--space-3);
+}
+
+.review-item h2 {
+  flex: none;
+  scroll-margin-top: var(--space-5);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Focused by the page itself after a save, not by the reader: a ring would look like something to press. */
+h2[tabindex="-1"]:focus {
+  outline: none;
+}
+
+.review-case {
+  display: flex;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.review-prompt {
+  padding: 0 var(--space-5) var(--space-4);
+}
+
+/* Room for the message that the label bar shows over the end of the text. */
+.review-item .answer {
+  padding-bottom: 44px;
+}
+
+.review-item .answer:first-child .case-text {
+  font-size: var(--text-md);
+}
+
+.label-bar {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-3) var(--space-5);
+  padding-bottom: max(var(--space-3), env(safe-area-inset-bottom, 0px));
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  background: var(--surface);
+}
+
+.review-item .pair-sides {
+  border-bottom-color: var(--border-strong);
+}
+
+/* Focused links and buttons must not end up behind the bar. */
+html:has(.label-bar) {
+  scroll-padding-bottom: 160px;
+}
+
+.label-choices,
+.label-moves {
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.label-bar kbd {
+  min-width: 1.7em;
+  border-color: currentColor;
+  background: transparent;
+  color: inherit;
+  line-height: 1.5;
   text-align: center;
-  background: color-mix(in srgb, var(--error) calc(var(--share, 0) * 45%), var(--surface));
+  opacity: 0.75;
 }
 
-.matrix .matrix-diagonal {
-  background: color-mix(in srgb, var(--success) calc(var(--share, 0) * 45%), var(--surface));
+/* Hidden, not removed: turning shortcuts off must not resize the buttons. */
+.label-bar kbd[data-off] {
+  visibility: hidden;
+}
+
+.shortcut-switch {
+  color: var(--muted);
+}
+
+/* Over the end of the text, not in the flow: a message must not move the buttons it is about. */
+.label-bar .label-error {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 100%;
+  margin: 0;
+  padding: var(--space-2) var(--space-5);
+  border-top: 1px solid var(--border-strong);
+  background: var(--surface);
+}
+
+.review-queue {
+  margin-top: var(--space-5);
+}
+
+.review-queue > summary {
+  width: fit-content;
+  padding: var(--space-2) 0;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.queue-table {
+  table-layout: fixed;
+}
+
+.queue-table tbody tr {
+  position: relative;
+}
+
+.queue-table thead th:nth-child(1) {
+  width: 56px;
+}
+
+.queue-table thead th:nth-child(4) {
+  width: 104px;
+}
+
+/* Calibration: the answer as a sentence, then the counts behind it. */
+.verdict {
+  max-width: 64ch;
+  margin-bottom: var(--space-5);
+  font-size: var(--text-md);
+  text-wrap: pretty;
+  font-variant-numeric: tabular-nums;
+}
+
+.matrices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+  gap: var(--space-5) var(--space-6);
+}
+
+.matrix {
+  max-width: 620px;
+  margin: 0;
+  table-layout: fixed;
+}
+
+.matrix caption {
+  padding-bottom: var(--space-2);
+  font-weight: 600;
+  text-align: left;
+}
+
+.matrix thead tr:first-child th {
+  vertical-align: bottom;
+}
+
+.matrix .matrix-axis {
+  border-bottom: none;
+  text-align: center;
+}
+
+.matrix thead tr:nth-child(2) th {
+  border-radius: 0;
+}
+
+/* One ramp from surface towards ink. At its darkest (22%) the text on it still has over 8:1 contrast. */
+.table.matrix .matrix-cell,
+.table.matrix tr:hover .matrix-cell {
+  background: color-mix(in srgb, var(--text) calc(var(--share, 0) * 22%), var(--surface));
+}
+
+.matrix .matrix-agreed {
+  outline: 2px solid var(--text);
+  outline-offset: -3px;
+}
+
+.matrix-count,
+.matrix-share {
+  display: block;
+}
+
+.matrix-count {
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.matrix-count.muted {
+  font-weight: 400;
+}
+
+.matrix-share {
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+
+.matrix tbody > tr > :is(th, td) {
+  height: 58px;
+  vertical-align: middle;
+}
+
+.matrix-note {
+  max-width: 84ch;
+  margin-top: var(--space-4);
+}
+
+.agreement-value {
+  display: inline-block;
+  min-width: 6ch;
+  font-weight: 500;
+}
+
+.calibration-table td {
+  vertical-align: baseline;
+}
+
+.skeleton-verdict {
+  height: 112px;
+  margin-bottom: var(--space-5);
+}
+
+.skeleton-matrix {
+  height: 284px;
 }
 
 /* Playground */
@@ -2804,7 +3269,7 @@ main:has([data-pending="true"]) .case-table {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
+  -webkit-line-clamp: var(--lines, 4);
 }
 
 .show-all {
@@ -3211,8 +3676,11 @@ main:has([data-pending="true"]) .dataset-cases {
   }
 
   .list-table .cell-label,
-  .versions-table .cell-label {
+  .versions-table .cell-label,
+  .differences .cell-label,
+  .calibration-table .cell-label {
     display: inline;
+    color: var(--muted);
   }
 
   .dataset-cases .cell-label,
@@ -3301,6 +3769,162 @@ main:has([data-pending="true"]) .dataset-cases {
   /* One column of numbers less: the new line number is the one to look for in the current template. */
   .diff tr:not(.diff-skipped) > .diff-number:first-child {
     display: none;
+  }
+
+  .differences,
+  .differences tbody,
+  .calibration-table,
+  .calibration-table tbody {
+    display: block;
+  }
+
+  .differences thead,
+  .calibration-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .differences tbody tr,
+  .calibration-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-3);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .differences tbody tr:last-child,
+  .calibration-table tbody tr:last-child {
+    border-bottom: none;
+  }
+
+  .differences tbody tr > *,
+  .calibration-table tbody tr > * {
+    width: auto;
+    height: auto;
+    padding: 0;
+    border: none;
+  }
+
+  /* Name and reading, the two means, then the scale with its interval. */
+  .differences tbody td:nth-child(6) {
+    grid-area: 1 / 2;
+    justify-self: end;
+    font-size: var(--text-sm);
+  }
+
+  .differences tbody td:nth-child(2) {
+    text-align: left;
+  }
+
+  .differences .difference-scale,
+  .differences .difference-interval {
+    grid-column: 1 / -1;
+  }
+
+  .differences td.difference-interval {
+    text-align: left;
+  }
+
+  .difference-interval > * {
+    display: inline;
+  }
+
+  .calibration-table .cell-label {
+    display: block;
+    font-size: var(--text-sm);
+  }
+
+  .calibration-version {
+    grid-column: 1 / -1;
+  }
+
+  .calibration-table td.num:nth-child(even) {
+    text-align: left;
+  }
+
+  .calibration-table tr.selected {
+    background: var(--accent-bg);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+
+  .calibration-table tr.selected td:first-child {
+    box-shadow: none;
+  }
+
+  .picker-field:not(.picker-number) {
+    flex-basis: 100%;
+  }
+
+  /* A above B: two columns of prose are too narrow to read on a phone. */
+  .pair-sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pair > .case-question {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .answer + .answer,
+  .reveal + .reveal {
+    border-top: 1px solid var(--border);
+    border-left: none;
+  }
+
+  .pick-buttons {
+    display: grid;
+    flex: 1 0 100%;
+    grid-template-columns: 1fr auto 1fr;
+  }
+
+  .label-bar {
+    gap: var(--space-2);
+    padding-inline: var(--space-3);
+    box-shadow: 0 -1px 0 var(--border-strong);
+  }
+
+  .label-choices,
+  .label-moves {
+    display: grid;
+    flex: 1 0 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .label-moves {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .label-bar .button {
+    padding-inline: var(--space-3);
+  }
+
+  .matrix {
+    max-width: none;
+  }
+
+  .matrix :is(th, td) {
+    padding-inline: var(--space-1);
+  }
+
+  .matrix :is(th, td):first-child {
+    padding-left: var(--space-2);
+  }
+
+  .matrix thead th {
+    font-size: var(--text-xs);
+  }
+
+  .matrix .matrix-corner {
+    width: 25%;
+    white-space: normal;
+  }
+
+  .matrix thead tr:first-child th:last-child {
+    width: 13%;
   }
 
   .skeleton-list,
@@ -3453,8 +4077,25 @@ main:has([data-pending="true"]) .dataset-cases {
   .case-detail summary,
   .show-all,
   .drop-zone-file .link-button,
-  .choices label {
+  .choices label,
+  .pick-after .link-button,
+  .review-queue > summary {
     min-height: 44px;
+  }
+}
+
+/* A phone on its side: the bar would take half the screen. */
+@media (max-height: 480px) {
+  .label-bar {
+    position: static;
+  }
+}
+
+/* No keyboard, no key hints: the space goes to the labels. */
+@media (hover: none) and (pointer: coarse) {
+  .label-bar kbd,
+  .shortcut-switch {
+    display: none;
   }
 }
 

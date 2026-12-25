@@ -40,4 +40,6 @@ test("long by characters or by lines", () => {
   assert.equal(isLongText("short"), false);
   assert.equal(isLongText("x".repeat(321)), true);
   assert.equal(isLongText("a\n".repeat(6)), true);
+  assert.equal(isLongText("x".repeat(321), 10), false); // the compare and review pages show more lines
+  assert.equal(isLongText("a\n".repeat(12), 10), true);
 });

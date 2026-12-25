@@ -1,89 +1,36 @@
+import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 
+import { expectData } from "@/lib/api/data.ts";
 import { apiErrorMessage } from "@/lib/api/errors.ts";
 import { getServerApiClient } from "@/lib/auth/server.ts";
 import {
+  agreed,
   formatKappa,
   formatPercent,
   kappaBand,
   parseCalibrationQuery,
-  rowShare,
   selectVersion,
   type Agreement,
+  type VersionCalibration,
 } from "@/lib/calibration.ts";
+import { blindRunLabel, formatCount, formatCreated } from "@/lib/format.ts";
 import { getProjectContext } from "@/lib/projects-server.ts";
-import { DEFAULT_SAMPLE_SIZE } from "@/lib/review.ts";
-import type { Run } from "@/lib/runs.ts";
+import { DEFAULT_SAMPLE_SIZE, MAX_SAMPLE_SIZE } from "@/lib/review.ts";
 
+import { EmptyState } from "../../_components/empty-state.tsx";
 import { PageHeader } from "../../_components/page-header.tsx";
 import { NoProject } from "../no-project.tsx";
+import { RunSelect } from "../run-select.tsx";
+import { FormPending } from "../runs/pending.tsx";
+import { ConfusionMatrix } from "./confusion-matrix.tsx";
+import { CALIBRATION_DESCRIPTION } from "./copy.ts";
 
-function runLabel(run: Run): string {
-  return `${run.id.slice(0, 8)} · ${run.model} · ${run.status}`;
-}
+export const metadata: Metadata = { title: "Calibration · Assay" };
 
-function AgreementCells({ agreement }: { agreement: Agreement }) {
-  return (
-    <>
-      <td>{agreement.n}</td>
-      <td>{formatPercent(agreement.percent)}</td>
-      <td title={kappaBand(agreement.kappa)}>
-        {formatKappa(agreement.kappa)}{" "}
-        <span className="muted small">{agreement.n > 0 && kappaBand(agreement.kappa)}</span>
-      </td>
-    </>
-  );
-}
-
-interface MatrixProps {
-  caption: string;
-  rowsLabel: string;
-  columnsLabel: string;
-  classes: readonly string[];
-  agreement: Agreement;
-}
-
-/** Counts per (row, column) class; the shading is the share of the row, so off-diagonal mass stands out. */
-function ConfusionMatrix({ caption, rowsLabel, columnsLabel, classes, agreement }: MatrixProps) {
-  return (
-    <table className="table matrix">
-      <caption>
-        {caption} <span className="muted small">(n = {agreement.n})</span>
-      </caption>
-      <thead>
-        <tr>
-          <th scope="col" className="muted small">
-            {rowsLabel} ↓ / {columnsLabel} →
-          </th>
-          {classes.map((name) => (
-            <th key={name} scope="col">
-              {name}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {classes.map((rowName, row) => (
-          <tr key={rowName}>
-            <th scope="row">{rowName}</th>
-            {classes.map((columnName, column) => {
-              const share = agreement.n > 0 ? rowShare(agreement.matrix, row, column) : 0;
-              return (
-                <td
-                  key={columnName}
-                  className={row === column ? "matrix-cell matrix-diagonal" : "matrix-cell"}
-                  style={{ "--share": share } as React.CSSProperties}
-                >
-                  {agreement.matrix[row]?.[column] ?? 0}
-                </td>
-              );
-            })}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
+/** Below this many pairs one label moves the numbers by several points, so the page says so. */
+const FEW_PAIRS = 30;
 
 export default async function CalibrationPage({ searchParams }: PageProps<"/calibration">) {
   const [query, { current }] = await Promise.all([searchParams, getProjectContext()]);
@@ -98,70 +45,67 @@ export default async function CalibrationPage({ searchParams }: PageProps<"/cali
   const params = parseCalibrationQuery(query);
   const client = await getServerApiClient();
   const project = { project_id: current.id };
-  const [{ data: rubrics = [] }, { data: runs = [] }] = await Promise.all([
+  const [rubricsRes, runsRes] = await Promise.all([
     client.GET("/projects/{project_id}/rubrics", { params: { path: project } }),
     client.GET("/projects/{project_id}/runs", { params: { path: project } }),
   ]);
+  const rubrics = expectData(rubricsRes);
+  const runs = expectData(runsRes);
   const rubricId = params.rubric ?? rubrics[0]?.id ?? null;
 
-  const header = (
-    <>
-      <PageHeader
-        title="Calibration"
-        description="How far the LLM judge can be trusted: its verdicts (scores mapped to correct / partial / incorrect) against blind human labels from the Review queue, per rubric version. Test-retest shows how consistent the humans themselves are, which caps the agreement a judge can reach."
-      />
-      <div className="columns">
-        <form className="inline-form card" method="get">
-          <label>
-            Rubric{" "}
-            <select name="rubric" defaultValue={rubricId ?? ""} required>
-              {rubrics.length === 0 && <option value="">No rubrics yet</option>}
-              {rubrics.map((rubric) => (
-                <option key={rubric.id} value={rubric.id}>
-                  {rubric.name} (v{rubric.latest_version})
-                </option>
-              ))}
-            </select>
-          </label>
-          <button type="submit" className="button">
-            Show
-          </button>
-        </form>
-        <form className="inline-form card" method="get" action="/review">
-          <input type="hidden" name="retest" value="1" />
-          <label>
-            Retest run{" "}
-            <select name="run" required defaultValue="">
-              <option value="">Choose a run</option>
-              {runs.map((run) => (
-                <option key={run.id} value={run.id}>
-                  {runLabel(run)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Sample <input type="number" name="size" min={1} max={200} defaultValue={DEFAULT_SAMPLE_SIZE / 2} />
-          </label>
-          <button type="submit" className="button button-outline">
-            Start retest
-          </button>
-        </form>
-      </div>
-    </>
-  );
-  if (!rubricId) return header;
+  if (!rubricId) {
+    return (
+      <>
+        <PageHeader title="Calibration" description={CALIBRATION_DESCRIPTION} />
+        <EmptyState
+          title="No judge to calibrate yet"
+          action={
+            <Link href="/runs" className="button">
+              Go to runs
+            </Link>
+          }
+        >
+          A judge scores outputs with a rubric, and this project has no rubric. Add one through the API, start a run
+          that uses it, then label some of its outputs in Review.
+        </EmptyState>
+      </>
+    );
+  }
 
   const { data, error, response } = await client.GET("/projects/{project_id}/rubrics/{rubric_id}/calibration", {
     params: { path: { ...project, rubric_id: rubricId } },
   });
+  const header = (
+    <>
+      <PageHeader title="Calibration" description={CALIBRATION_DESCRIPTION} />
+      {rubrics.length > 1 && (
+        <Form key={rubricId} className="picker" action="/calibration">
+          <label className="picker-field">
+            Rubric
+            <select name="rubric" defaultValue={rubricId}>
+              {rubrics.map((rubric) => (
+                <option key={rubric.id} value={rubric.id}>
+                  {rubric.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className="button button-outline">
+            Show
+            <FormPending />
+          </button>
+        </Form>
+      )}
+    </>
+  );
   if (!data) {
+    if (response.status >= 500) throw new Error(`The API answered HTTP ${response.status}`);
     return (
       <>
         {header}
-        <p role="alert" className="form-error">
-          {apiErrorMessage(response.status, error)}
-        </p>
+        <div className="callout callout-error" role="alert">
+          <strong>This rubric can’t be shown:</strong> {apiErrorMessage(response.status, error)}
+        </div>
       </>
     );
   }
@@ -171,69 +115,240 @@ export default async function CalibrationPage({ searchParams }: PageProps<"/cali
   return (
     <>
       {header}
-      <section className="card">
-        <h2>History by rubric version</h2>
-        <table className="table">
-          <thead>
-            <tr>
-              <th rowSpan={2}>Version</th>
-              <th colSpan={3}>Judge vs human</th>
-              <th colSpan={3}>Human test-retest</th>
-            </tr>
-            <tr>
-              <th>Pairs</th>
-              <th>Agreement</th>
-              <th>Cohen&apos;s κ</th>
-              <th>Pairs</th>
-              <th>Agreement</th>
-              <th>Cohen&apos;s κ</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.versions.map((version) => (
-              <tr key={version.rubric_version_id} className={version === selected ? "selected" : undefined}>
-                <td>
-                  <Link href={`/calibration?rubric=${rubricId}&version=${version.version}`}>v{version.version}</Link>{" "}
-                  <span className="muted small">{new Date(version.created_at).toLocaleDateString()}</span>
-                </td>
-                <AgreementCells agreement={version.judge_vs_human} />
-                <AgreementCells agreement={version.retest} />
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="muted small">
-          Judge scores below {low.toFixed(2)} count as incorrect, above {high.toFixed(2)} as correct, in between as
-          partial. κ corrects agreement for chance: 0 is chance level, 1 is perfect.
-        </p>
+      {selected && (
+        <Verdict
+          rubric={rubrics.find((rubric) => rubric.id === rubricId)?.name ?? "Rubric"}
+          version={selected}
+          classes={data.classes}
+          bands={[low, high]}
+        />
+      )}
+
+      <section className="section" aria-labelledby="versions-title">
+        <div className="section-head">
+          <h2 id="versions-title">Rubric versions</h2>
+          <p className="muted small">
+            Changing a rubric changes the judge, so each version is measured on its own. κ (Cohen’s kappa) is agreement
+            beyond luck: 0 is what guessing gives, 1 is perfect.
+          </p>
+        </div>
+        {data.versions.length === 0 ? (
+          <EmptyState title="This rubric has no versions" />
+        ) : (
+          <VersionsTable versions={data.versions} selected={selected} rubricId={rubricId} />
+        )}
       </section>
 
-      {selected && (
-        <section className="card">
-          <h2>Confusion matrices · v{selected.version}</h2>
-          {selected.judge_vs_human.n === 0 && (
-            <p className="muted">
-              No pairs yet: run with this rubric version, then label outputs in <Link href="/review">Review</Link>.
+      {runs.length > 0 && (
+        <section className="section" aria-labelledby="retest-title">
+          <div className="section-head">
+            <h2 id="retest-title">Check your own consistency</h2>
+            <p className="muted small">
+              Label outputs you have already labelled a second time. A judge can’t be expected to agree with people more
+              than people agree with themselves.
             </p>
-          )}
-          <div className="columns">
-            <ConfusionMatrix
-              caption="Judge vs human"
-              rowsLabel="Human"
-              columnsLabel="Judge"
-              classes={data.classes}
-              agreement={selected.judge_vs_human}
-            />
-            <ConfusionMatrix
-              caption="Test-retest"
-              rowsLabel="First"
-              columnsLabel="Retest"
-              classes={data.classes}
-              agreement={selected.retest}
-            />
           </div>
+          <Form className="picker" action="/review">
+            <input type="hidden" name="retest" value="1" />
+            <RunSelect
+              label="Run"
+              name="run"
+              value={null}
+              options={runs.map((run) => ({ id: run.id, label: blindRunLabel(run) }))}
+            />
+            <label className="picker-field picker-number">
+              Outputs
+              <input
+                type="number"
+                name="size"
+                autoComplete="off"
+                min={1}
+                max={MAX_SAMPLE_SIZE}
+                required
+                defaultValue={DEFAULT_SAMPLE_SIZE / 2}
+              />
+            </label>
+            <button type="submit" className="button button-outline">
+              Label again
+              <FormPending />
+            </button>
+          </Form>
         </section>
       )}
+    </>
+  );
+}
+
+/** The answer first, as a sentence; then the two matrices it comes from. */
+function Verdict({
+  rubric,
+  version,
+  classes,
+  bands,
+}: {
+  rubric: string;
+  version: VersionCalibration;
+  classes: readonly string[];
+  bands: [number, number];
+}) {
+  const { judge_vs_human: judge, retest } = version;
+  return (
+    <section className="section" aria-labelledby="verdict-title">
+      <h2 id="verdict-title" className="truncate" title={rubric}>
+        Version {version.version} of {rubric}
+      </h2>
+      {judge.n === 0 ? (
+        <EmptyState
+          title="No labels to compare with yet"
+          action={
+            <Link href="/review" className="button">
+              Go to review
+            </Link>
+          }
+        >
+          Label outputs of a run that was judged with version {version.version}. The comparison appears here.
+        </EmptyState>
+      ) : (
+        <p className="verdict">
+          The judge agreed with people on <strong>{formatPercent(judge.percent)}</strong> of outputs (
+          {formatCount(agreed(judge.matrix))} of {formatCount(judge.n)}).{" "}
+          {judge.kappa === null
+            ? "κ can’t be computed, because every label was the same."
+            : judge.kappa <= 0
+              ? `That is no better than guessing, κ ${formatKappa(judge.kappa)}.`
+              : `Beyond luck that is ${kappaBand(judge.kappa)} agreement, κ ${formatKappa(judge.kappa)}.`}{" "}
+          {retest.n > 0 && (
+            <>
+              People agreed with their own earlier labels on <strong>{formatPercent(retest.percent)}</strong> (
+              {formatCount(agreed(retest.matrix))} of {formatCount(retest.n)}).
+            </>
+          )}
+        </p>
+      )}
+      {(judge.n > 0 || retest.n > 0) && (
+        <>
+          <div className="matrices">
+            {judge.n > 0 && (
+              <ConfusionMatrix
+                title="Judge against person"
+                rows="Person said"
+                columns="Judge said"
+                classes={classes}
+                agreement={judge}
+              />
+            )}
+            {retest.n > 0 && (
+              <ConfusionMatrix
+                title="Same person, twice"
+                rows="First label"
+                columns="Second label"
+                classes={classes}
+                agreement={retest}
+              />
+            )}
+          </div>
+          <p className="muted small matrix-note">
+            Outlined cells are where both agree. Percentages and shades are shares of the row. A judge score below{" "}
+            {bands[0].toFixed(2)} counts as incorrect, above {bands[1].toFixed(2)} as correct, and in between as
+            partial.
+            {judge.n > 0 &&
+              judge.n < FEW_PAIRS &&
+              ` With only ${judge.n} ${judge.n === 1 ? "label" : "labels"}, a few more could change this a lot.`}{" "}
+            The review sample favors outputs the judge was unsure about, so agreement over a whole run is probably
+            higher.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
+function VersionsTable({
+  versions,
+  selected,
+  rubricId,
+}: {
+  versions: readonly VersionCalibration[];
+  selected: VersionCalibration | null;
+  rubricId: string;
+}) {
+  return (
+    // Explicit roles: on narrow screens CSS turns the rows into grids, which would drop the table semantics.
+    <table className="table calibration-table" role="table" aria-labelledby="versions-title">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th scope="col" role="columnheader">
+            Version
+          </th>
+          <th scope="col" role="columnheader" className="num">
+            Judge and person
+          </th>
+          <th scope="col" role="columnheader" className="num">
+            κ
+          </th>
+          <th scope="col" role="columnheader" className="num">
+            Same person, twice
+          </th>
+          <th scope="col" role="columnheader" className="num">
+            κ
+          </th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {versions.map((version) => (
+          <tr key={version.rubric_version_id} role="row" className={version === selected ? "selected" : undefined}>
+            <td role="cell" className="calibration-version">
+              <Link
+                href={`/calibration?rubric=${rubricId}&version=${version.version}`}
+                aria-current={version === selected || undefined}
+              >
+                Version {version.version}
+              </Link>{" "}
+              <span className="muted small nowrap">{formatCreated(version.created_at)}</span>
+            </td>
+            {version.judge_vs_human.n + version.retest.n === 0 ? (
+              <td role="cell" colSpan={4} className="num muted">
+                No labels yet
+              </td>
+            ) : (
+              <>
+                <AgreementCells label="Judge and person" agreement={version.judge_vs_human} />
+                <AgreementCells label="Same person, twice" agreement={version.retest} />
+              </>
+            )}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function AgreementCells({ label, agreement }: { label: string; agreement: Agreement }) {
+  if (agreement.n === 0) {
+    return (
+      <>
+        <td role="cell" className="num muted">
+          <span className="cell-label">{label} </span>No labels
+        </td>
+        <td role="cell" className="num muted">
+          —
+        </td>
+      </>
+    );
+  }
+  return (
+    <>
+      <td role="cell" className="num">
+        <span className="cell-label">{label} </span>
+        <span className="muted small">
+          {formatCount(agreed(agreement.matrix))} of {formatCount(agreement.n)}
+        </span>{" "}
+        <span className="agreement-value">{formatPercent(agreement.percent)}</span>
+      </td>
+      <td role="cell" className="num">
+        <span className="muted small">{agreement.kappa === null ? "all the same" : kappaBand(agreement.kappa)}</span>{" "}
+        <span className="agreement-value">{formatKappa(agreement.kappa)}</span>
+      </td>
     </>
   );
 }

@@ -1,69 +1,162 @@
 "use client";
-// The label picker with keyboard shortcuts: 1/2/3 choose correct/partial/incorrect, Enter saves
-// (and the page then shows the next item). It only receives the result's id, never its scores.
+// The label picker: 1/2/3 choose, Enter saves, P and S move without saving. It only receives links and the
+// user's own label, never a score. It stays at the bottom of the screen while a long output scrolls.
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { startTransition, useActionState, useEffect, useEffectEvent, useState, type ReactNode } from "react";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { INITIAL_FORM_STATE } from "@/lib/forms.ts";
+import { LABELS, LABEL_TEXT, shortcutFor, type HumanLabelValue } from "@/lib/review.ts";
 
-import { INITIAL_FORM_STATE, type FormState } from "@/lib/forms.ts";
-import { LABELS, labelForKey, type HumanLabelValue } from "@/lib/review.ts";
+import { guarded, type FormAction } from "../guarded.ts";
+import { LinkPending } from "../runs/pending.tsx";
+import { useShortcuts } from "./shortcuts.ts";
 
 interface LabelFormProps {
   current: HumanLabelValue | null;
-  action: (previous: FormState, formData: FormData) => Promise<FormState>;
+  previousHref: string | null;
+  skipHref: string | null;
+  action: FormAction;
 }
 
-/** Typing in a field must not trigger shortcuts. */
-function isTyping(target: EventTarget | null): boolean {
+/** Elements that use Enter or letters themselves. The label radios do not, so shortcuts work on them. */
+function hasOwnKeys(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  if (target instanceof HTMLInputElement) return target.type !== "radio" && target.type !== "checkbox";
+  return /^(TEXTAREA|SELECT)$/.test(target.tagName);
+}
+
+const usesEnter = (target: EventTarget | null) =>
+  target instanceof HTMLElement && target.closest("a, button, summary") !== null;
+
+export function LabelForm({ current, previousHref, skipHref, action }: LabelFormProps) {
+  const [state, submit, saving] = useActionState(guarded(action), INITIAL_FORM_STATE);
+  const [selected, setSelected] = useState<HumanLabelValue | null>(current);
+  const [missing, setMissing] = useState(false);
+  const [shortcuts, setShortcuts] = useShortcuts();
+  const router = useRouter();
+
+  function choose(label: HumanLabelValue) {
+    if (saving) return;
+    setSelected(label);
+    setMissing(false);
+  }
+
+  function save() {
+    if (saving) return;
+    if (!selected) {
+      setMissing(true);
+      return;
+    }
+    const formData = new FormData();
+    formData.set("label", selected);
+    startTransition(() => submit(formData));
+  }
+
+  // An effect event always sees the latest state without adding and removing the listener on every render.
+  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (!shortcuts || event.defaultPrevented || event.repeat) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || hasOwnKeys(event.target)) return;
+    const shortcut = shortcutFor(event.key);
+    if (!shortcut || (shortcut === "save" && usesEnter(event.target))) return;
+    event.preventDefault();
+    if (shortcut === "save") save();
+    else if (shortcut === "previous" || shortcut === "skip") {
+      const href = shortcut === "previous" ? previousHref : skipHref;
+      if (href && !saving) router.push(href, { scroll: false });
+    } else choose(shortcut);
+  });
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => onKeyDown(event);
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
+
+  const error = state.error ?? (missing ? "Choose a label first." : null);
+  const key = (name: string) => (
+    <kbd aria-hidden="true" data-off={!shortcuts || undefined}>
+      {name}
+    </kbd>
+  );
+
   return (
-    target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
+    <form
+      className="label-bar"
+      aria-busy={saving}
+      onSubmit={(event) => {
+        event.preventDefault();
+        save();
+      }}
+    >
+      <fieldset className="label-choices">
+        <legend className="visually-hidden">Your label</legend>
+        {LABELS.map((label, index) => (
+          <label key={label} className="button button-outline">
+            <input
+              type="radio"
+              name="label"
+              value={label}
+              checked={selected === label}
+              onChange={() => choose(label)}
+              aria-keyshortcuts={shortcuts ? String(index + 1) : undefined}
+              className="visually-hidden"
+            />
+            {LABEL_TEXT[label]} {key(String(index + 1))}
+          </label>
+        ))}
+      </fieldset>
+      <div className="label-moves">
+        <Move href={previousHref} label="Previous" shortcut={shortcuts ? "P" : undefined}>
+          {key("P")}
+        </Move>
+        <button type="submit" className="button" aria-keyshortcuts={shortcuts ? "Enter" : undefined}>
+          <span className="button-labels">
+            <span data-hidden={saving || undefined}>Save and next</span>
+            <span data-hidden={!saving || undefined}>Saving…</span>
+          </span>
+          {key("Enter")}
+        </button>
+        <Move href={skipHref} label="Skip" shortcut={shortcuts ? "S" : undefined}>
+          {key("S")}
+        </Move>
+      </div>
+      <label className="check-label small shortcut-switch">
+        <input type="checkbox" checked={shortcuts} onChange={(event) => setShortcuts(event.target.checked)} />
+        Keyboard shortcuts
+      </label>
+      {error && (
+        <p role="alert" className="form-error label-error">
+          {error}
+        </p>
+      )}
+    </form>
   );
 }
 
-export function LabelForm({ current, action }: LabelFormProps) {
-  const [state, formAction, pending] = useActionState(action, INITIAL_FORM_STATE);
-  const [selected, setSelected] = useState<HumanLabelValue | null>(current);
-  const formRef = useRef<HTMLFormElement>(null);
-
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.ctrlKey || event.metaKey || event.altKey || isTyping(event.target)) return;
-      const label = labelForKey(event.key);
-      if (label) {
-        event.preventDefault();
-        setSelected(label);
-      } else if (event.key === "Enter" && formRef.current) {
-        event.preventDefault();
-        // requestSubmit() runs the form's action like a click on a submit button would.
-        formRef.current.requestSubmit();
-      }
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
-
+/** A link to another output, or its disabled twin in the same place. */
+function Move({
+  href,
+  label,
+  shortcut,
+  children,
+}: {
+  href: string | null;
+  label: string;
+  shortcut: string | undefined;
+  children: ReactNode;
+}) {
+  if (!href) {
+    return (
+      <span className="button button-outline" aria-disabled="true">
+        {label} {children}
+      </span>
+    );
+  }
   return (
-    <form ref={formRef} action={formAction} className="inline-form pick-form">
-      {LABELS.map((label, index) => (
-        <label key={label} className={selected === label ? "button" : "button button-outline"}>
-          <input
-            type="radio"
-            name="label"
-            value={label}
-            checked={selected === label}
-            onChange={() => setSelected(label)}
-            className="visually-hidden"
-          />
-          <kbd>{index + 1}</kbd> {label}
-        </label>
-      ))}
-      <button type="submit" className="button" disabled={pending || selected === null}>
-        Save and next <kbd>Enter</kbd>
-      </button>
-      {state.error && (
-        <span role="alert" className="form-error small">
-          {state.error}
-        </span>
-      )}
-    </form>
+    <Link href={href} scroll={false} className="button button-outline" aria-keyshortcuts={shortcut}>
+      {label} {children}
+      <LinkPending />
+    </Link>
   );
 }

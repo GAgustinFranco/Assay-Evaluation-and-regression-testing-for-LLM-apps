@@ -4,14 +4,19 @@ import { test } from "node:test";
 import {
   abOrder,
   choiceFromPick,
+  compareHref,
   filterPairs,
+  groupAnswers,
   hashString,
   pairCases,
   pairCategories,
   parseCompareQuery,
   parsePick,
   pickFromChoice,
+  readDifference,
+  repetitionsLabel,
   seededShuffle,
+  sharedRepetitions,
   tallyPreferences,
   type CasePair,
   type Preference,
@@ -53,7 +58,10 @@ test("seeded shuffle is deterministic, a permutation, and varies with the seed",
   const items = [1, 2, 3, 4, 5, 6, 7, 8];
   const once = seededShuffle(items, 42);
   assert.deepEqual(seededShuffle(items, 42), once);
-  assert.deepEqual([...once].sort((a, b) => a - b), items);
+  assert.deepEqual(
+    [...once].sort((a, b) => a - b),
+    items,
+  );
   assert.deepEqual(items, [1, 2, 3, 4, 5, 6, 7, 8]); // input untouched
   assert.notDeepEqual(seededShuffle(items, 7), once);
   assert.equal(hashString("abc"), hashString("abc"));
@@ -117,7 +125,58 @@ test("query parsing and preference tally", () => {
     category: null,
     failedOnly: true,
     unratedOnly: false,
+    totals: false,
   });
   const prefs = [{ choice: "tie" }, { choice: "candidate" }, { choice: "candidate" }] as Preference[];
   assert.deepEqual(tallyPreferences(prefs), { baseline: 0, candidate: 2, tie: 1 });
+});
+
+test("equal answers are merged and failures carry no error text", () => {
+  const results = [
+    result({ output: "4" }),
+    result({ output: "5" }),
+    result({ output: "4" }),
+    result({ output: "", status: "failed", error: "gemini: quota exceeded" }),
+  ];
+  assert.deepEqual(groupAnswers(results, 4), [
+    { text: "4", repetitions: [1, 3] },
+    { text: "5", repetitions: [2] },
+    { text: null, repetitions: [4] },
+  ]);
+  assert.equal(groupAnswers(results, 1).length, 1);
+});
+
+test("only repetitions both runs have are shown, so the count does not tell them apart", () => {
+  const pair = { baseline: [result({}), result({}), result({})], candidate: [result({})] } as CasePair;
+  assert.equal(sharedRepetitions(pair), 1);
+});
+
+test("repetition labels", () => {
+  assert.equal(repetitionsLabel([1, 2, 3], 3), "All 3 repetitions");
+  assert.equal(repetitionsLabel([2], 3), "Repetition 2");
+  assert.equal(repetitionsLabel([1, 3], 3), "Repetitions 1 and 3");
+});
+
+test("a difference reads by its interval and by which way is better", () => {
+  const read = (name: string, difference: number, significant = true) =>
+    readDifference({ name, difference, significant });
+  assert.equal(read("judge_score", 0.2), "Candidate is better");
+  assert.equal(read("judge_score", -0.2), "Candidate is worse");
+  assert.equal(read("latency_ms", 200), "Candidate is worse");
+  assert.equal(read("cost_usd", -0.1), "Candidate is better");
+  assert.equal(read("judge_score", 0.2, false), "No clear difference");
+});
+
+test("compare links survive a round trip through the query", () => {
+  const query = {
+    baseline: "b",
+    candidate: "c",
+    category: "math & logic",
+    failedOnly: true,
+    unratedOnly: true,
+    totals: true,
+  };
+  const url = new URL(compareHref({ ...query, page: 3 }), "http://x");
+  assert.deepEqual(parseCompareQuery(Object.fromEntries(url.searchParams)), query);
+  assert.equal(url.searchParams.get("page"), "3");
 });

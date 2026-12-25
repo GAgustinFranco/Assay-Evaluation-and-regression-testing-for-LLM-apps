@@ -143,6 +143,22 @@ Measured contrast (WCAG 2 ratio, light / dark). T31 only estimated these; two va
 - A template identical to the version it starts from cannot be saved: it would add a version with no change.
 - Lists live in a `(list)` route group, so their skeleton does not show while a detail page loads.
 
+## What T35 changed in compare, review and calibration
+
+- Blind means absent, not hidden. Run, model, judge score, failed checks and error text are not in the page or in any
+  response until the reviewer has picked. The server checks the stored pick before it sends them, and the pick then locks.
+- Known limit: which run is A is worked out from public ids, so someone who reads the code could compute it. It stops
+  bias, not a reviewer who sets out to cheat.
+- Totals are off until asked for, because they hint at which run is winning. Review names runs by id and date, not model.
+- One sheet per case: question and expected answer on top, A and B side by side, the pick below. Equal repetitions merge.
+- Shortcuts are printed inside the buttons they press and can be switched off (WCAG 2.1.4). Touch screens hide them.
+  Nothing animates on a key press.
+- The label bar sticks to the bottom of the screen. Its messages sit over the end of the text, so no button moves.
+- The confusion matrix is one neutral ramp by share of the row, with the count and percentage printed. The diagonal is
+  outlined, so agreement does not depend on shade. Gold stays for intervals and selection.
+- Calibration opens with a sentence that states the result; the tables under it are the evidence.
+- Exception to title case, which the web guidelines ask for: this app uses sentence case everywhere.
+
 ## Review against generic "AI app" defaults
 
 - First draft kept the old indigo accent (`#3B5BDB`) on grey: that is the stock SaaS dashboard. Replaced

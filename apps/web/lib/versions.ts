@@ -11,6 +11,6 @@ export function visibleVersions<T extends { version: number }>(newestFirst: T[],
 }
 
 /** Text this long is cut in tables, with a button to show the rest. Decided by length, so the server knows too. */
-export function isLongText(text: string): boolean {
-  return text.length > 320 || text.split("\n", 6).length > 5;
+export function isLongText(text: string, lines = 4): boolean {
+  return text.length > lines * 80 || text.split("\n", lines + 2).length > lines + 1;
 }
