@@ -6,29 +6,46 @@ import path from "node:path";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { agreed, formatKappa } from "@/lib/calibration.ts";
 import {
-  METRIC_LABELS,
-  differenceDomain,
-  failureRate,
-  formatInterval,
-  formatValue,
-  intervalGeometry,
+  findingGroups,
+  judgeCheck,
   parseReport,
-  type Agreement,
+  runNotes,
+  storyHolds,
+  systemRows,
   type CaseStudyReport,
-  type MetricComparison,
-  type MetricSummary,
-  type RunEntry,
 } from "@/lib/case-study.ts";
-import { formatKappa, formatPercent, kappaBand } from "@/lib/calibration.ts";
+import { formatCount } from "@/lib/format.ts";
+
+import { BrandLockup } from "../_components/brand.tsx";
+import { EmptyState } from "../_components/empty-state.tsx";
+import { AllNumbers, JudgeSection, RunsTable, runName } from "./evidence.tsx";
+import { Findings } from "./findings.tsx";
+import { ScoreTable } from "./score-table.tsx";
+
+const TITLE = "Case study · Assay";
+const DESCRIPTION =
+  "Two models, two prompts, with and without retrieval, measured on 100 questions with confidence intervals.";
 
 export const metadata: Metadata = {
-  title: "Case study · Assay",
-  description: "Two models, two prompts, with and without RAG: results with confidence intervals.",
+  title: TITLE,
+  description: DESCRIPTION,
+  openGraph: { title: TITLE, description: DESCRIPTION, type: "article" },
 };
 
 const REPORT_PATH = path.join(process.cwd(), "content", "case-study.json");
 const RUN_COMMAND = "uv run python -m app.case_study run --preset ollama --email you@example.com";
+const SOURCE_URL = "https://github.com/GAgustinFranco/Assay-Evaluation-and-regression-testing-for-LLM-apps";
+
+// UTC, so the date does not depend on where the page was built.
+const DATE = new Intl.DateTimeFormat("en", { dateStyle: "long", timeZone: "UTC" });
+
+const RAG_COLUMNS = [
+  { title: "Faithfulness", note: "Claims its sources support" },
+  { title: "Context relevance", note: "Retrieved passages that matter" },
+  { title: "Citation correctness", note: "Citations that hold up" },
+];
 
 async function loadReport(): Promise<CaseStudyReport | null> {
   try {
@@ -38,382 +55,235 @@ async function loadReport(): Promise<CaseStudyReport | null> {
   }
 }
 
-interface IntervalProps {
-  low: number;
-  high: number;
-  mean: number;
-  domain: [number, number];
-  label: string;
-}
-
-/** One forest-plot row: the 95% CI as a bar, the mean as a dot, 0 as a reference line. */
-function Interval({ low, high, mean, domain, label }: IntervalProps) {
-  const geometry = intervalGeometry(low, high, mean, domain[0], domain[1]);
-  return (
-    <span className="interval" role="img" aria-label={label} title={label}>
-      {geometry.zero !== null && <span className="interval-zero" style={{ left: `${geometry.zero}%` }} />}
-      <span className="interval-range" style={{ left: `${geometry.left}%`, width: `${geometry.width}%` }} />
-      <span className="interval-point" style={{ left: `${geometry.point}%` }} />
-    </span>
-  );
-}
-
-function SummaryCell({ metric, summary }: { metric: string; summary: MetricSummary | null | undefined }) {
-  if (!summary) return <td className="muted">—</td>;
-  return (
-    <td>
-      {formatValue(metric, summary.mean)}{" "}
-      <span className="muted small">{formatInterval(metric, summary.ci_low, summary.ci_high)}</span>
-    </td>
-  );
-}
-
-function RunsTable({ runs }: { runs: RunEntry[] }) {
-  return (
-    <div className="table-scroll">
-      <table className="table">
-        <thead>
-          <tr>
-            <th scope="col">Run</th>
-            <th scope="col">Model</th>
-            <th scope="col">Results (failed)</th>
-            <th scope="col">Judge score [95% CI]</th>
-            <th scope="col">Judge score, 0–1</th>
-            <th scope="col">KB questions</th>
-            <th scope="col">General questions</th>
-            <th scope="col">Check pass rate</th>
-            <th scope="col">Latency</th>
-          </tr>
-        </thead>
-        <tbody>
-          {runs.map((run) => {
-            const judge = run.metrics.judge_score;
-            const failed = failureRate(run);
-            return (
-              <tr key={run.key}>
-                <th scope="row">
-                  {run.label}
-                  <div className="muted small">rubric v{run.rubric_version} · {run.repetitions}× per case</div>
-                </th>
-                <td className="mono small">
-                  {run.provider}:{run.model}
-                </td>
-                <td>
-                  {run.counts ? (
-                    <>
-                      {run.counts.results} ({run.counts.failed}){" "}
-                      {failed !== null && failed > 0 && <span className="muted small">{formatPercent(failed)}</span>}
-                    </>
-                  ) : (
-                    <span className="badge">{run.status}</span>
-                  )}
-                </td>
-                <SummaryCell metric="judge_score" summary={judge} />
-                <td>
-                  {judge && (
-                    <Interval
-                      low={judge.ci_low}
-                      high={judge.ci_high}
-                      mean={judge.mean}
-                      domain={[0, 1]}
-                      label={`${run.label}: judge score ${formatValue("judge_score", judge.mean)}, 95% CI ${formatInterval("judge_score", judge.ci_low, judge.ci_high)}`}
-                    />
-                  )}
-                </td>
-                <SummaryCell metric="judge_score" summary={run.judge_score_by_subset.kb} />
-                <SummaryCell metric="judge_score" summary={run.judge_score_by_subset.general} />
-                <SummaryCell metric="checks_pass_rate" summary={run.metrics.checks_pass_rate} />
-                <SummaryCell metric="latency_ms" summary={run.metrics.latency_ms} />
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function RagMetricsTable({ runs }: { runs: RunEntry[] }) {
-  const ragRuns = runs.filter((run) => run.target === "rag");
-  const metrics = ["faithfulness", "context_relevance", "citation_correctness"];
-  if (ragRuns.length === 0) return null;
-  return (
-    <table className="table">
-      <caption className="muted small">RAG metrics (LLM judge, 0–1, mean [95% CI])</caption>
-      <thead>
-        <tr>
-          <th scope="col">Run</th>
-          {metrics.map((metric) => (
-            <th key={metric} scope="col">
-              {METRIC_LABELS[metric]}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {ragRuns.map((run) => (
-          <tr key={run.key}>
-            <th scope="row">{run.label}</th>
-            {metrics.map((metric) => (
-              <SummaryCell key={metric} metric={metric} summary={run.metrics[metric]} />
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
-function ComparisonsTable({ report }: { report: CaseStudyReport }) {
-  const judged = report.comparisons
-    .map((comparison) => comparison.metrics.judge_score)
-    .filter((value): value is MetricComparison => value !== undefined);
-  const domain = differenceDomain(judged);
-  const metrics = ["judge_score", "checks_pass_rate", "latency_ms"];
-  return (
-    <div className="table-scroll">
-      <table className="table">
-        <thead>
-          <tr>
-            <th scope="col">Comparison (candidate vs baseline)</th>
-            <th scope="col">Metric</th>
-            <th scope="col">Baseline</th>
-            <th scope="col">Candidate</th>
-            <th scope="col">Difference [95% CI]</th>
-            <th scope="col">
-              Judge-score difference, {formatValue("judge_score", domain[0], true)} to{" "}
-              {formatValue("judge_score", domain[1], true)}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {report.comparisons.flatMap((comparison) => {
-            const rows = metrics.filter((metric) => comparison.metrics[metric]);
-            if (rows.length === 0) {
-              return (
-                <tr key={comparison.key}>
-                  <th scope="row">{comparison.question}</th>
-                  <td colSpan={5} className="muted">
-                    Not available yet (a run is missing).
-                  </td>
-                </tr>
-              );
-            }
-            return rows.map((metric, index) => {
-              const data = comparison.metrics[metric] as MetricComparison;
-              return (
-                <tr key={`${comparison.key}-${metric}`}>
-                  {index === 0 && (
-                    <th scope="row" rowSpan={rows.length}>
-                      {comparison.question}
-                      <div className="muted small">{data.n_cases} paired cases</div>
-                    </th>
-                  )}
-                  <td>{METRIC_LABELS[metric]}</td>
-                  <td>{formatValue(metric, data.baseline_mean)}</td>
-                  <td>{formatValue(metric, data.candidate_mean)}</td>
-                  <td>
-                    {formatValue(metric, data.difference, true)}{" "}
-                    <span className="muted small">{formatInterval(metric, data.ci_low, data.ci_high, true)}</span>{" "}
-                    <span className={data.significant ? "badge badge-completed" : "badge"}>
-                      {data.significant ? "significant" : "CI includes 0"}
-                    </span>
-                  </td>
-                  <td>
-                    {metric === "judge_score" && (
-                      <Interval
-                        low={data.ci_low}
-                        high={data.ci_high}
-                        mean={data.difference}
-                        domain={domain}
-                        label={`${comparison.question}: difference ${formatValue(metric, data.difference, true)}, 95% CI ${formatInterval(metric, data.ci_low, data.ci_high, true)}`}
-                      />
-                    )}
-                  </td>
-                </tr>
-              );
-            });
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function AgreementCells({ agreement }: { agreement: Agreement }) {
+export default async function CaseStudyPage() {
+  const report = await loadReport();
   return (
     <>
-      <td>{agreement.n}</td>
-      <td>{formatPercent(agreement.percent)}</td>
-      <td>
-        {formatKappa(agreement.kappa)}{" "}
-        {agreement.n > 0 && <span className="muted small">{kappaBand(agreement.kappa)}</span>}
-      </td>
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
+      <header className="case-top">
+        <Link href="/" className="brand" aria-label="Assay, home">
+          <BrandLockup />
+        </Link>
+        <nav aria-label="Project">
+          <a href={SOURCE_URL}>Source code</a>
+          <Link href="/">Open the app</Link>
+        </nav>
+      </header>
+      <main id="main" className="case-study" tabIndex={-1}>
+        {report ? <Report report={report} /> : <NoReport />}
+      </main>
     </>
   );
 }
 
-function CalibrationTable({ report }: { report: CaseStudyReport }) {
+function NoReport() {
   return (
-    <table className="table">
-      <thead>
-        <tr>
-          <th scope="col" rowSpan={2}>
-            Rubric version
-          </th>
-          <th scope="col" rowSpan={2}>
-            Judged results
-          </th>
-          <th scope="colgroup" colSpan={3}>
-            Judge vs human
-          </th>
-          <th scope="colgroup" colSpan={3}>
-            Human test-retest
-          </th>
-        </tr>
-        <tr>
-          <th scope="col">Labels</th>
-          <th scope="col">Agreement</th>
-          <th scope="col">Cohen&apos;s κ</th>
-          <th scope="col">Pairs</th>
-          <th scope="col">Agreement</th>
-          <th scope="col">Cohen&apos;s κ</th>
-        </tr>
-      </thead>
-      <tbody>
-        {report.calibration.versions.map((version) => (
-          <tr key={version.version}>
-            <th scope="row">
-              v{version.version}
-              <div className="muted small">
-                {version.criteria.join(", ")}
-                {version.note && ` · ${version.note}`}
-              </div>
-            </th>
-            <td>{version.judged_results}</td>
-            <AgreementCells agreement={version.judge_vs_human} />
-            <AgreementCells agreement={version.retest} />
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
-function EmptyState() {
-  return (
-    <section className="card">
-      <h2>No results yet</h2>
-      <p>
-        The case study has not been run on this deployment. It runs real free-tier or local models (never paid APIs);
-        start Postgres, apply the migrations, register a user, then from <code>apps/api</code>:
-      </p>
+    <>
+      <h1>Case study</h1>
+      <EmptyState title="No results yet">
+        The study has not been run on this deployment. It uses free-tier or local models. Set up the API, register a
+        user, then run this from <code>apps/api</code>:
+      </EmptyState>
       <pre className="code-block">{RUN_COMMAND}</pre>
-      <p className="muted small">
-        It writes <code>apps/web/content/case-study.json</code>, which this page renders. See{" "}
-        <code>docs/CASE_STUDY.md</code> for presets, quotas and labelling for calibration.
-      </p>
-    </section>
+    </>
   );
 }
 
-export default async function CaseStudyPage() {
-  const report = await loadReport();
+function Report({ report }: { report: CaseStudyReport }) {
+  const { setup, dataset } = report;
+  const notes = runNotes(report);
+  const ragRuns = report.runs.filter((run) => run.target === "rag");
+  const answers = report.runs.reduce((sum, run) => sum + (run.counts?.results ?? 0), 0);
   return (
-    <main className="case-study">
-      <p className="small">
-        <Link href="/">← Assay</Link>
-      </p>
-      <h1>Case study: prompts, models and RAG on a support assistant</h1>
-      <p className="muted">
-        Two models × two prompts, with and without retrieval (RAG), on 100 questions: 70 about the policies of{" "}
-        <em>Larkspur Cycles</em>, a fictional e-bike company that only the knowledge base describes, and 30
-        general-knowledge questions it does not cover. Each case is answered several times; scores are averaged per
-        case, and intervals are 95% bootstrap confidence intervals over cases (paired for comparisons).
-      </p>
-      {!report ? (
-        <EmptyState />
-      ) : (
-        <>
-          {report.offline_demo && (
-            <p className="card notice" role="note">
-              <strong>Offline demo data.</strong> This report was produced with the deterministic fake provider to
-              exercise the pipeline. The numbers below are not findings about real models.
-            </p>
-          )}
-          <section className="card">
-            <h2>Setup</h2>
-            <ul className="small">
-              <li>
-                Model A: <code>{report.setup.models.A}</code> · Model B: <code>{report.setup.models.B}</code> · Judge:{" "}
-                <code>{report.setup.judge}</code>
-              </li>
-              <li>
-                Dataset <code>{report.dataset.name}</code> v{report.dataset.version}: {report.dataset.cases} cases (
-                {report.dataset.kb_cases} knowledge base, {report.dataset.general_cases} general) ·{" "}
-                {report.setup.repetitions} repetitions · temperature {report.setup.temperature}
-              </li>
-              <li>
-                RAG: {report.setup.knowledge_base.length} documents · embeddings <code>{report.setup.embedding}</code>{" "}
-                · reranker <code>{report.setup.reranker}</code>
-              </li>
-              <li className="muted">Generated {new Date(report.generated_at).toUTCString()}</li>
-            </ul>
-            <details>
-              <summary>Prompts</summary>
-              {Object.entries(report.setup.prompts).map(([name, template]) => (
-                <div key={name}>
-                  <h3 className="small">{name}</h3>
-                  <pre className="code-block">{template}</pre>
-                </div>
-              ))}
-            </details>
-          </section>
+    <>
+      <Hero report={report} />
 
-          <section className="card">
-            <h2>Findings</h2>
-            <p className="muted small">Generated from the numbers below; nothing is written by hand.</p>
-            <ul>
-              {report.findings.map((finding) => (
-                <li key={finding}>{finding}</li>
-              ))}
-            </ul>
-          </section>
+      <dl className="spec case-facts">
+        <div>
+          <dt>Questions</dt>
+          <dd>
+            {dataset.kb_cases} company, {dataset.general_cases} general
+          </dd>
+        </div>
+        <div>
+          <dt>Answers measured</dt>
+          <dd>{formatCount(answers)}</dd>
+        </div>
+        <div>
+          <dt>Model A</dt>
+          <dd translate="no">{setup.models.A}</dd>
+        </div>
+        <div>
+          <dt>Model B</dt>
+          <dd translate="no">{setup.models.B}</dd>
+        </div>
+        <div>
+          <dt>Judge</dt>
+          <dd translate="no">{setup.judge}</dd>
+        </div>
+        <div>
+          <dt>Report date</dt>
+          <dd>
+            <time dateTime={report.generated_at}>{DATE.format(new Date(report.generated_at))}</time>
+          </dd>
+        </div>
+      </dl>
 
-          <section className="card">
-            <h2>Runs</h2>
-            <RunsTable runs={report.runs} />
-            <RagMetricsTable runs={report.runs} />
-          </section>
-
-          <section className="card">
-            <h2>Comparisons</h2>
-            <p className="muted small">
-              Paired by case: the difference is computed per case, then bootstrapped. A difference is called
-              significant only when its 95% interval excludes 0.
-            </p>
-            <ComparisonsTable report={report} />
-          </section>
-
-          <section className="card">
-            <h2>Judge calibration ({report.calibration.rubric})</h2>
-            <p className="muted small">
-              Judge scores mapped to correct / partial / incorrect against blind human labels from the Review queue,
-              per rubric version. Test-retest shows how consistent the human labeller is with themself.
-            </p>
-            <CalibrationTable report={report} />
-          </section>
-
-          <section className="card">
-            <h2>Limitations</h2>
-            <ul>
-              {report.limitations.map((limitation) => (
-                <li key={limitation}>{limitation}</li>
-              ))}
-            </ul>
-          </section>
-        </>
+      {report.comparisons.length > 0 && (
+        <section className="section" aria-labelledby="findings-title">
+          <h2 id="findings-title">What changed the answers</h2>
+          <p className="case-text muted">
+            Each row compares two versions on the same questions. The streak is the 95% interval of the difference in
+            judge score. When it touches the dashed line at 0, the difference could be chance.
+          </p>
+          <Findings groups={findingGroups(report.comparisons)} />
+        </section>
       )}
-    </main>
+
+      {ragRuns.length > 0 && (
+        <section className="section" aria-labelledby="retrieval-title">
+          <h2 id="retrieval-title">How good was the retrieval itself?</h2>
+          <p className="case-text">
+            The judge also scored the steps in between, from 0 to 1, over all questions.{" "}
+            {ragRuns.some(({ key }) => key.endsWith("-router")) &&
+              "With the router, general questions skip retrieval. They have no sources, so their faithfulness counts as 0."}
+          </p>
+          <ScoreTable
+            label="Retrieval quality"
+            rowHeader="Run"
+            columns={RAG_COLUMNS}
+            rows={ragRuns.map(({ key, label, metrics }) => ({
+              key,
+              label: runName(label),
+              scores: [metrics.faithfulness, metrics.context_relevance, metrics.citation_correctness],
+            }))}
+          />
+        </section>
+      )}
+
+      <JudgeSection report={report} />
+
+      {report.runs.length > 0 && (
+        <section className="section" aria-labelledby="runs-title">
+          <h2 id="runs-title">Every run</h2>
+          <p className="case-text muted">
+            Scores here mix company and general questions, so a run can look average while failing one kind completely.
+            Latency depends on how busy the free tier was.
+          </p>
+          <RunsTable runs={report.runs} />
+          {notes.length > 0 && (
+            <ul className="case-list small">
+              {notes.map((note) => (
+                <li key={note}>{runName(note)}</li>
+              ))}
+            </ul>
+          )}
+          {report.comparisons.length > 0 && <AllNumbers report={report} />}
+        </section>
+      )}
+
+      <section className="section" aria-labelledby="method-title">
+        <h2 id="method-title">How it was measured</h2>
+        <p className="case-text">
+          Every question was answered {setup.repetitions === 1 ? "once" : `${setup.repetitions} times`} at temperature{" "}
+          {setup.temperature}, in up to {formatCount(setup.max_tokens)} tokens. Scores are averaged per question first.
+          The intervals come from resampling the questions (bootstrap), in pairs when two runs are compared.
+        </p>
+        <dl className="spec case-facts">
+          <div>
+            <dt>Dataset</dt>
+            <dd>
+              {dataset.name}, version {dataset.version}
+            </dd>
+          </div>
+          <div>
+            <dt>Knowledge base</dt>
+            <dd>{formatCount(setup.knowledge_base.length)} documents</dd>
+          </div>
+          <div>
+            <dt>Embeddings</dt>
+            <dd translate="no">{setup.embedding}</dd>
+          </div>
+        </dl>
+        <details className="case-details">
+          <summary>The prompts</summary>
+          {Object.entries(setup.prompts).map(([name, template]) => (
+            <div key={name}>
+              <h3>{name.charAt(0).toUpperCase() + name.slice(1)}</h3>
+              <pre className="code-block">{template}</pre>
+            </div>
+          ))}
+        </details>
+      </section>
+
+      {report.limitations.length > 0 && (
+        <section className="section" aria-labelledby="limits-title">
+          <h2 id="limits-title">What this does not show</h2>
+          <ul className="case-list">
+            {report.limitations.map((limitation) => (
+              <li key={limitation}>{limitation}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}
+
+/** The conclusion, then the six numbers it rests on, then how much to trust them. */
+function Hero({ report }: { report: CaseStudyReport }) {
+  const { dataset } = report;
+  const systems = systemRows(report);
+  const holds = storyHolds(report);
+  const check = judgeCheck(report)?.judge_vs_human;
+  return (
+    <>
+      {report.offline_demo && (
+        <p className="card notice" role="note">
+          <strong>Offline demo data.</strong> A fake model wrote these answers to test the page. The numbers say nothing
+          about real models.
+        </p>
+      )}
+      <h1>
+        {holds
+          ? "Retrieval fixed the company questions but broke the general ones. A router solved that."
+          : "Case study: prompts, models and retrieval in a support assistant"}
+      </h1>
+      <p className="case-lede">
+        We asked a support assistant {formatCount(dataset.cases)} questions: {dataset.kb_cases} about a fictional e-bike
+        company that only its documents describe, and {dataset.general_cases} of general knowledge.{" "}
+        {holds &&
+          "With retrieval it could answer about the company, but it refused everything its documents don’t cover. The router sends those questions straight to the model."}
+      </p>
+      {systems && (
+        <figure className="case-figure">
+          <ScoreTable
+            large
+            label="Judge score of each version, by kind of question"
+            rowHeader="Version"
+            columns={[
+              { title: "Company questions", note: `${dataset.kb_cases} questions` },
+              { title: "General questions", note: `${dataset.general_cases} questions` },
+            ]}
+            rows={systems.map(({ label, kb, general }) => ({ key: label, label, scores: [kb, general] }))}
+          />
+          <figcaption>
+            Judge score from 0 to 1, for model A.{holds && " Model B shows the same pattern."} The streak is the 95%
+            interval, the mark is the mean.{" "}
+            {check && (
+              <>
+                <strong>
+                  The judge is a model too, and it agreed with a person on only {agreed(check.matrix)} of {check.n}{" "}
+                  answers
+                </strong>{" "}
+                (κ {formatKappa(check.kappa)}). Read the scores as comparisons, not as grades.
+              </>
+            )}
+          </figcaption>
+        </figure>
+      )}
+    </>
   );
 }

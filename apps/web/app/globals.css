@@ -3091,53 +3091,416 @@ html:has(.label-bar) {
   height: 284px;
 }
 
-/* Playground */
+/* Playground: settings on one side, the run on the other. Every box of the run has a fixed size, so nothing
+ * moves while the answer arrives. */
+.playground {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.playground > .card {
+  margin: 0;
+}
+
+.playground-settings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: end;
+}
+
+.playground-variable {
+  overflow-wrap: anywhere;
+}
+
+.playground-skeleton-field > :first-child {
+  display: grid;
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.playground-skeleton-field .skeleton {
+  height: var(--control-height);
+}
+
+/* As tall as a textarea with that many rows: lines, padding and border. */
+.playground-skeleton-field .skeleton[data-lines] {
+  height: calc(2lh + 2 * var(--space-2) + 2px);
+  font-size: var(--text-sm);
+}
+
+.playground-skeleton-field .skeleton[data-lines="6"] {
+  height: calc(6lh + 2 * var(--space-2) + 2px);
+}
+
+/* Stays in view while a long form scrolls next to it. */
+.playground-panel {
+  position: sticky;
+  top: var(--space-5);
+  scroll-margin-top: var(--space-4);
+}
+
+.playground-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control-height);
+  margin-bottom: var(--space-3);
+}
+
+.playground-head h2 {
+  margin: 0;
+}
+
+.playground-head .button {
+  margin-left: auto;
+  /* Run and Stop swap at once: halfway through a colour fade the label can't be read. */
+  transition-property: transform;
+}
+
+.playground-status {
+  min-width: 0;
+}
+
+.playground-elapsed {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .playground-output {
-  min-height: 8rem;
-  word-break: break-word;
+  height: clamp(200px, calc(100dvh - 480px), 560px);
+  padding: var(--space-3) var(--space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
 }
 
-/* Public case-study page (/case-study) */
-.case-study {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: var(--space-6);
+.playground-output > :last-child {
+  margin-bottom: 0;
 }
 
-/* Forest-plot row: 95% CI as a bar, mean as a dot, 0 as a dashed reference line. */
-.interval {
-  position: relative;
+.playground-text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.playground-caret {
   display: inline-block;
-  width: 160px;
-  height: 16px;
-  vertical-align: middle;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  background: var(--text);
+  vertical-align: -0.15em;
+}
+
+.playground-ending {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-strong);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* Nothing above it: no line to draw. */
+.playground-ending:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.playground-ending-error strong {
+  color: var(--error);
+}
+
+.playground-measured {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-4);
+  margin: var(--space-4) 0;
+}
+
+.playground-measured > div {
+  min-width: 0;
+}
+
+.playground-model {
+  grid-column: 1 / -1;
+}
+
+.playground-measured dt {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.playground-measured dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.playground-measured .truncate {
+  display: block;
+}
+
+.playground-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.playground-foot p {
+  margin: 0;
+}
+
+.playground-foot .button {
+  flex: none;
+}
+
+/* Public case-study page (/case-study): text in a reading measure, tables wider, no boxes around sections.
+ * The measure is in em, not ch: a ch changes width when the web font arrives, and the lines would break again. */
+.case-top,
+.case-study {
+  max-width: calc(1040px + 2 * var(--space-6));
+  margin: 0 auto;
+  padding-inline: max(var(--space-6), env(safe-area-inset-left)) max(var(--space-6), env(safe-area-inset-right));
+}
+
+.case-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-5);
+  padding-top: calc(var(--space-5) + env(safe-area-inset-top));
+}
+
+/* The logo lines up with the text below, not its hit area. */
+.case-top .brand {
+  margin-left: calc(var(--space-2) * -1);
+}
+
+.case-top nav {
+  display: flex;
+  gap: var(--space-5);
+  font-size: var(--text-sm);
+}
+
+.case-study {
+  padding-top: var(--space-8);
+  padding-bottom: calc(2 * var(--space-8));
+}
+
+.case-study:focus {
+  outline: none;
+}
+
+.case-study h1 {
+  max-width: 24em;
+  margin-bottom: var(--space-4);
+  font-size: var(--text-2xl);
+  letter-spacing: -0.02em;
+}
+
+.case-lede {
+  max-width: 38em;
+  font-size: var(--text-md);
+  text-wrap: pretty;
+}
+
+/* Without the chart in between. */
+.case-lede + .case-facts {
+  margin-top: var(--space-6);
+}
+
+.case-text {
+  max-width: 41em;
+  margin-bottom: var(--space-5);
+  text-wrap: pretty;
+}
+
+.case-study > .section {
+  margin-top: calc(1.5 * var(--space-8));
+}
+
+/* Three to a row: the values are too long for one line, and a last one alone looks forgotten. */
+@media (min-width: 768px) {
+  .case-facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.case-figure {
+  margin: var(--space-7) 0 var(--space-8);
+}
+
+.case-figure figcaption {
+  max-width: 46em;
+  margin-top: var(--space-4);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-wrap: pretty;
+}
+
+.case-figure figcaption strong {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.score-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-table th,
+.score-table td {
+  padding: var(--space-3) var(--space-6) var(--space-3) 0;
   border-bottom: 1px solid var(--border);
+  font-weight: 500;
+  text-align: left;
+  vertical-align: middle;
 }
 
-.interval-zero {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  border-left: 1px dashed var(--muted);
+.score-table th:last-child,
+.score-table td:last-child {
+  padding-right: 0;
 }
 
-.interval-range {
-  position: absolute;
-  top: 7px;
-  height: 2px;
-  background: var(--accent);
-  border-radius: 1px;
+.score-table thead th {
+  border-bottom-color: var(--border-strong);
+  vertical-align: bottom;
 }
 
-.interval-point {
-  position: absolute;
-  top: 4px;
-  width: 8px;
-  height: 8px;
-  margin-left: -4px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 2px var(--surface);
+.score-table tbody th {
+  overflow-wrap: anywhere;
+}
+
+.score-note,
+.case-note {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.score-value {
+  font-weight: 600;
+}
+
+.score-range {
+  margin-left: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+/* Drawn on the page, not on a sheet. */
+.score-table .streak {
+  --streak-ring: var(--bg);
+}
+
+.score-table-large thead th:first-child {
+  width: 24%;
+}
+
+.score-table-large tbody th,
+.score-table-large td {
+  padding-block: var(--space-4);
+}
+
+.score-table-large .score-value {
+  font-size: var(--text-xl);
+  letter-spacing: -0.02em;
+  line-height: var(--leading-tight);
+}
+
+.finding {
+  margin-top: var(--space-7);
+}
+
+.finding h3 {
+  margin: 0 0 var(--space-1);
+}
+
+.finding-answer {
+  max-width: 41em;
+  text-wrap: pretty;
+}
+
+.finding .differences {
+  margin-bottom: 0;
+}
+
+.finding .differences tbody th {
+  overflow-wrap: anywhere;
+}
+
+.finding .differences thead th:nth-child(2),
+.finding .differences thead th:nth-child(3) {
+  width: 116px;
+}
+
+.finding .differences thead th:nth-child(6) {
+  width: 144px;
+}
+
+.case-runs {
+  table-layout: fixed;
+}
+
+.case-runs thead th:nth-child(2) {
+  width: 34%;
+}
+
+.case-runs thead th:nth-child(n + 3) {
+  width: 116px;
+}
+
+.case-runs tbody tr > * {
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.case-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+  gap: var(--space-2);
+  max-width: 46em;
+  margin: 0 0 var(--space-4);
+  padding-left: 1.2em;
+}
+
+.case-details {
+  margin-top: var(--space-5);
+}
+
+.case-details > summary {
+  width: fit-content;
+  padding: var(--space-2) 0;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.case-details .code-block {
+  max-width: 76ch;
+  white-space: pre-wrap;
+}
+
+.case-numbers {
+  min-width: 940px;
+  font-size: var(--text-sm);
+}
+
+.case-numbers .num {
+  white-space: nowrap;
 }
 
 /*
@@ -3774,11 +4137,17 @@ main:has([data-pending="true"]) .dataset-cases {
   .differences,
   .differences tbody,
   .calibration-table,
-  .calibration-table tbody {
+  .calibration-table tbody,
+  .case-runs,
+  .case-runs tbody,
+  .score-table,
+  .score-table tbody {
     display: block;
   }
 
   .differences thead,
+  .case-runs thead,
+  .score-table thead,
   .calibration-table thead {
     position: absolute;
     width: 1px;
@@ -3803,6 +4172,7 @@ main:has([data-pending="true"]) .dataset-cases {
   }
 
   .differences tbody tr > *,
+  .case-runs tbody tr > *,
   .calibration-table tbody tr > * {
     width: auto;
     height: auto;
@@ -4047,6 +4417,99 @@ main:has([data-pending="true"]) .dataset-cases {
   }
 }
 
+/* Case study: each system becomes a block with its scores side by side. */
+@media (max-width: 767px) {
+  .case-top,
+  .case-study {
+    padding-inline: max(var(--space-4), env(safe-area-inset-left)) max(var(--space-4), env(safe-area-inset-right));
+  }
+
+  .case-study {
+    padding-top: var(--space-7);
+  }
+
+  /* Narrow enough to take the same number of lines before and after the web font arrives. */
+  .case-study h1 {
+    max-width: 13em;
+    font-size: var(--text-xl);
+  }
+
+  .score-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+    gap: var(--space-2) var(--space-5);
+    padding: var(--space-4) 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .score-table tbody tr:first-child {
+    border-top: 1px solid var(--border-strong);
+  }
+
+  .score-table tbody tr > * {
+    padding: 0;
+    border: none;
+  }
+
+  .score-table tbody th {
+    grid-column: 1 / -1;
+  }
+
+  .score-table .cell-label,
+  .case-runs .cell-label {
+    display: block;
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+
+  .case-runs tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .case-runs tbody tr:last-child {
+    border-bottom: none;
+  }
+
+  .case-runs tbody tr > :nth-child(-n + 2) {
+    grid-column: 1 / -1;
+  }
+
+  .case-runs td.num {
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .differences .finding-missing {
+    grid-column: 1 / -1;
+  }
+}
+
+/* One column: the run follows the settings, with its button on top of the output. */
+@media (max-width: 1099px) {
+  .playground {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .playground-panel {
+    position: static;
+  }
+
+  .playground-output {
+    height: 50svh;
+    min-height: 200px;
+  }
+}
+
+@media (max-width: 479px) {
+  .playground-measured {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* Fingers: 44px targets, and 16px inputs so iOS does not zoom the page on focus. */
 @media (pointer: coarse) {
   :root {
@@ -4061,7 +4524,8 @@ main:has([data-pending="true"]) .dataset-cases {
   input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
   select,
   textarea,
-  textarea.mono {
+  textarea.mono,
+  .playground-skeleton-field .skeleton[data-lines] {
     font-size: 1rem;
   }
 
@@ -4079,8 +4543,15 @@ main:has([data-pending="true"]) .dataset-cases {
   .drop-zone-file .link-button,
   .choices label,
   .pick-after .link-button,
-  .review-queue > summary {
+  .review-queue > summary,
+  .case-details > summary,
+  .case-top nav a {
     min-height: 44px;
+  }
+
+  .case-details > summary,
+  .case-top nav a {
+    padding-block: 11px;
   }
 }
 
@@ -4094,7 +4565,8 @@ main:has([data-pending="true"]) .dataset-cases {
 /* No keyboard, no key hints: the space goes to the labels. */
 @media (hover: none) and (pointer: coarse) {
   .label-bar kbd,
-  .shortcut-switch {
+  .shortcut-switch,
+  .shortcut-hint {
     display: none;
   }
 }

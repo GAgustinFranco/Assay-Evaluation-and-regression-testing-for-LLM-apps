@@ -6,8 +6,10 @@ import {
   createSseParser,
   formatCost,
   formatMs,
+  reachedLimit,
   readEventStream,
-  templateVariables,
+  requestProblem,
+  tokensPerSecond,
   type PlaygroundEvent,
 } from "./playground.ts";
 
@@ -22,10 +24,6 @@ const DONE = {
   ttft_ms: 1.5,
   total_ms: 9,
 };
-
-test("templateVariables lists placeholders once, in order", () => {
-  assert.deepEqual(templateVariables("{{ q }} and {{ctx}} then {{ q }} and {single}"), ["q", "ctx"]);
-});
 
 test("buildPlaygroundRequest omits empty optional fields", () => {
   const base = {
@@ -77,7 +75,7 @@ test("createSseParser handles events split across chunks and CRLF", () => {
     { type: "done", result: DONE },
   ]);
   assert.deepEqual(parse('event: error\ndata: {"detail": "groq: HTTP 429", "retryable": true}\n\n'), [
-    { type: "error", detail: "groq: HTTP 429" },
+    { type: "error", detail: "groq: HTTP 429", retryable: true },
   ]);
   assert.deepEqual(parse(": comment\n\nevent: token\ndata: not-json\n\n"), []);
 });
@@ -101,10 +99,30 @@ test("readEventStream decodes bytes as they arrive, including split UTF-8", asyn
   ]);
 });
 
+test("requestProblem tells an ended session from a refused request and a server that failed", () => {
+  assert.equal(requestProblem(401, false, { detail: "Not authenticated" }), null);
+  assert.equal(requestProblem(200, true, null), null); // followed the redirect to the login page
+  assert.equal(requestProblem(422, false, { detail: "GEMINI_API_KEY is not set" }), "GEMINI_API_KEY is not set");
+  assert.match(requestProblem(500, false, null) ?? "", /HTTP 500/);
+});
+
+test("reachedLimit compares with the limit that was sent, if any", () => {
+  const result = { ...DONE, output_tokens: 64 };
+  assert.equal(reachedLimit(result, 64), true);
+  assert.equal(reachedLimit(result, 65), false);
+  assert.equal(reachedLimit(result, undefined), false);
+});
+
+test("tokensPerSecond counts from the first token and never invents a speed", () => {
+  assert.equal(tokensPerSecond({ ...DONE, output_tokens: 100, ttft_ms: 500, total_ms: 2500 }), 50);
+  assert.equal(tokensPerSecond({ ...DONE, ttft_ms: null }), null);
+  assert.equal(tokensPerSecond({ ...DONE, ttft_ms: 900, total_ms: 901 }), null);
+});
+
 test("formatters", () => {
-  assert.equal(formatCost(0), "$0 (free/local)");
+  assert.equal(formatCost(0), "$0");
   assert.equal(formatCost(0.0001234), "$0.000123");
-  assert.equal(formatMs(null), "—");
+  assert.equal(formatCost(0.0000001), "<$0.000001");
   assert.equal(formatMs(42.4), "42 ms");
   assert.equal(formatMs(1530), "1.53 s");
 });
