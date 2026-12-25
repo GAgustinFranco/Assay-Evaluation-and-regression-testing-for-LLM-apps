@@ -27,6 +27,8 @@ export const metadata: Metadata = {
 
 // Browser chrome on phones takes the top bar's colour (--surface in globals.css).
 export const viewport: Viewport = {
+  // Paint under the notch; the shell pads its content back out with env(safe-area-inset-*).
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
     { media: "(prefers-color-scheme: dark)", color: "#181f1c" },

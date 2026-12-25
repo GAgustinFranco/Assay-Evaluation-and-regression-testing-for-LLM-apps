@@ -2,9 +2,11 @@
 
 import { refresh } from "next/cache";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 
 import { apiErrorMessage } from "@/lib/api/errors.ts";
 import { getServerApiClient } from "@/lib/auth/server.ts";
+import { safeNextPath } from "@/lib/auth/tokens.ts";
 import { failure, success, textField, type FormState } from "@/lib/forms.ts";
 import { getProjectContext } from "@/lib/projects-server.ts";
 import { PROJECT_COOKIE } from "@/lib/projects.ts";
@@ -25,6 +27,8 @@ export async function selectProject(formData: FormData): Promise<void> {
   const { projects } = await getProjectContext();
   if (!projects.some((project) => project.id === projectId)) return; // not one of the user's
   await rememberProject(projectId);
+  // Sent by the switcher when the open page only exists in the old project.
+  if (formData.has("next")) redirect(safeNextPath(formData.get("next")));
   refresh();
 }
 

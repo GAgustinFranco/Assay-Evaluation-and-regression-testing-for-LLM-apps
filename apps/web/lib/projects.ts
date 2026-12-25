@@ -38,3 +38,21 @@ export async function listProjects(
   );
   return perOrg.flat();
 }
+
+export interface ProjectGroup {
+  organizationName: string;
+  projects: ProjectOption[];
+}
+
+/** Projects whose own or organization name contains the query, under one heading per organization. */
+export function groupProjects(projects: readonly ProjectOption[], query = ""): ProjectGroup[] {
+  const needle = query.trim().toLowerCase();
+  const groups = new Map<string, ProjectOption[]>(); // a Map keeps insertion order
+  for (const project of projects) {
+    if (!`${project.organizationName} ${project.name}`.toLowerCase().includes(needle)) continue;
+    const group = groups.get(project.organizationName);
+    if (group) group.push(project);
+    else groups.set(project.organizationName, [project]);
+  }
+  return [...groups].map(([organizationName, items]) => ({ organizationName, projects: items }));
+}

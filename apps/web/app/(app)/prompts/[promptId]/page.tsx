@@ -6,6 +6,7 @@ import { parseUnifiedDiff } from "@/lib/diff.ts";
 import { parseVersionParam } from "@/lib/forms.ts";
 import { getProjectContext } from "@/lib/projects-server.ts";
 
+import { PageHeader } from "../../../_components/page-header.tsx";
 import { ActionForm } from "../../action-form.tsx";
 import { addPromptVersion, updatePrompt } from "../actions.ts";
 
@@ -39,11 +40,12 @@ export default async function PromptPage({ params, searchParams }: PageProps<"/p
 
   return (
     <>
-      <p>
-        <Link href="/prompts">← Prompts</Link>
-      </p>
-      <h1>{prompt.name}</h1>
-      {prompt.description && <p className="muted">{prompt.description}</p>}
+      <nav aria-label="Breadcrumb" className="breadcrumb">
+        <Link href="/prompts">Prompts</Link>
+        <span aria-hidden="true">/</span>
+        <span className="mono">{prompt.id.slice(0, 8)}</span>
+      </nav>
+      <PageHeader title={prompt.name} description={prompt.description} />
 
       <div className="columns">
         <section className="card">

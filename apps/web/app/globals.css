@@ -86,6 +86,7 @@
   --sidebar-width: 232px;
   --topbar-height: 52px;
   --z-topbar: 10;
+  --z-sidebar: 20; /* its menus float over the page */
   --z-drawer: 30;
   --z-overlay: 40;
   --z-skip: 50;
@@ -159,8 +160,8 @@ html {
   -webkit-text-size-adjust: 100%;
   /* Keep the scrollbar's room, so a page that outgrows its skeleton does not slide sideways. */
   scrollbar-gutter: stable;
-  /* Anchors such as #new-run stop below the sticky top bar. */
-  scroll-padding-top: calc(var(--topbar-height) + var(--space-4));
+  /* Anchors such as #new-run stop a little below the edge (and below the top bar on narrow screens). */
+  scroll-padding-top: var(--space-4);
 }
 
 body {
@@ -310,8 +311,7 @@ kbd {
 /* ---------- 3. Primitives ---------- */
 
 /* Buttons: .button (primary, ink), .button-outline (secondary), .link-button (inline text action) */
-.button,
-.login-form button {
+.button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -336,20 +336,17 @@ kbd {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .button:hover:not(:disabled),
-  .login-form button:hover:not(:disabled) {
+  .button:hover:not(:disabled) {
     background: var(--primary-hover);
     border-color: var(--primary-hover);
   }
 }
 
-.button:active:not(:disabled),
-.login-form button:active:not(:disabled) {
+.button:active:not(:disabled) {
   transform: scale(0.97);
 }
 
-.button:disabled,
-.login-form button:disabled {
+.button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -546,13 +543,13 @@ textarea[aria-invalid="true"] {
 
 /* Every other pressable answers a press the same way the buttons do. */
 .nav-toggle,
-.user-menu summary,
+.menu-trigger,
 .menu-item {
   transition: transform var(--duration-press) var(--ease-out);
 }
 
 .nav-toggle:active,
-.user-menu summary:active,
+.menu-trigger:active,
 .menu-item:active {
   transform: scale(0.97);
 }
@@ -1014,7 +1011,7 @@ textarea[aria-invalid="true"] {
 /* ---------- 4. App shell ---------- */
 /*
  * Grid: fixed-width sidebar + content column. The sidebar is sticky so the nav stays put while the page
- * scrolls. Below 768px the sidebar becomes an off-canvas drawer opened from the top bar.
+ * scrolls. Below 1024px the sidebar becomes an off-canvas drawer opened from the top bar.
  */
 .shell {
   display: grid;
@@ -1042,18 +1039,27 @@ textarea[aria-invalid="true"] {
   transform: none;
 }
 
-/* Sidebar: brand, then grouped nav */
+/* One line-drawing style for every shell icon. */
+.icon {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Sidebar: brand, project, nav, account. Only the nav scrolls, so the menus are never clipped. */
 .sidebar {
   position: sticky;
   top: 0;
+  z-index: var(--z-sidebar);
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-3);
   height: 100vh;
   height: 100dvh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: var(--space-3) var(--space-3) var(--space-6);
+  padding: var(--space-3);
   background: var(--surface);
   border-right: 1px solid var(--border);
 }
@@ -1096,20 +1102,33 @@ textarea[aria-invalid="true"] {
   stroke-linecap: round;
 }
 
+/* The side margin gives focus rings room inside the scrolling box. */
 .nav {
-  display: grid;
-  gap: var(--space-5);
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 calc(var(--space-3) * -1);
+  padding: var(--space-1) var(--space-3);
+}
+
+/* Last group: pages outside the app, kept apart at the bottom. */
+.nav-group:last-child {
+  margin-top: auto;
 }
 
 .nav-group-label {
   margin: 0 0 var(--space-1);
-  padding: 0 var(--space-3);
+  padding: 0 var(--space-2);
   color: var(--muted);
   font-size: var(--text-xs);
   font-weight: 500;
 }
 
-.sidebar ul {
+.nav ul {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -1117,31 +1136,73 @@ textarea[aria-invalid="true"] {
   gap: 1px;
 }
 
-.sidebar a:not(.brand) {
+.nav-link {
+  position: relative;
   display: flex;
   align-items: center;
+  gap: var(--space-2);
   min-height: 32px;
-  padding: 0 var(--space-3);
+  padding: 0 var(--space-2);
   border-radius: var(--radius-sm);
   color: var(--text);
   font-size: var(--text-sm);
   text-decoration: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.nav-link .icon {
+  color: var(--muted);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .sidebar a:not(.brand):hover {
+  .nav-link:hover {
     background: var(--surface-sunken);
   }
 }
 
-/* Active item: the gold streak (inset bar), heavier weight. */
-.sidebar a[aria-current="page"] {
-  background: var(--surface-sunken);
-  font-weight: 500;
-  box-shadow: inset 2px 0 0 var(--accent);
+/* The page itself changes on click, so the press shows as colour: a moving row would be too much here. */
+.nav-link:active {
+  background: var(--border);
 }
 
-/* Top bar: nav toggle (mobile only), project switcher on the left, account on the right */
+/* Current page: the gold streak at the edge, as in the brand mark. */
+.nav-link[aria-current="page"] {
+  background: var(--surface-sunken);
+  font-weight: 500;
+}
+
+.nav-link[aria-current="page"] .icon {
+  color: var(--text);
+}
+
+.nav-link[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--space-3) * -1);
+  width: 3px;
+  height: 20px;
+  border-radius: 0 2px 2px 0;
+  background: var(--accent);
+}
+
+/* Room for this dot is always there; it waits a moment, so quick navigations never flash it. */
+.nav-pending {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--muted);
+  opacity: 0;
+}
+
+.nav-pending[data-pending] {
+  opacity: 1;
+  transition: opacity var(--duration-base) ease 150ms;
+}
+
+/* Top bar: narrow screens only. The menu button and the project the page belongs to. */
 .content {
   min-width: 0;
   display: flex;
@@ -1149,17 +1210,15 @@ textarea[aria-invalid="true"] {
 }
 
 .topbar {
-  position: sticky;
-  top: 0;
-  z-index: var(--z-topbar);
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--topbar-height);
-  padding: 0 var(--space-6);
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
-  font-size: var(--text-sm);
+  display: none;
+}
+
+.topbar-project {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
 }
 
 .nav-toggle {
@@ -1190,130 +1249,84 @@ textarea[aria-invalid="true"] {
   margin: 0;
 }
 
-.nav-toggle svg,
-.user-menu .chevron {
+.nav-toggle svg {
   fill: none;
   stroke: currentColor;
   stroke-width: 1.5;
   stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
-.project-switcher {
-  min-width: 0;
-  margin-right: auto;
+/* Menus: a button and a floating panel. Panels are the only shell element with a shadow. */
+.menu {
+  position: relative;
 }
 
-.project-switcher label {
+.menu-trigger {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-width: 0;
+  width: 100%;
+  min-height: 40px;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font-size: var(--text-sm);
+  text-align: left;
+  user-select: none;
 }
 
-.project-switcher-label {
+.menu-trigger .icon {
+  margin-left: auto;
   color: var(--muted);
 }
 
-.project-switcher select {
-  min-height: 30px;
-  max-width: 320px;
-  text-overflow: ellipsis;
-}
-
-/* Account menu: a <details> whose panel floats, so it is the one shell element with a shadow. */
-.user-menu {
-  position: relative;
-  margin-left: auto;
-}
-
-.project-switcher + .user-menu {
-  margin-left: 0;
-}
-
-.user-menu summary {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--control-height);
-  padding: 0 var(--space-2) 0 var(--space-1);
-  border-radius: var(--radius-sm);
-  color: var(--text);
-  list-style: none;
-  cursor: pointer;
-  user-select: none;
-  transition: background-color var(--duration-fast) ease;
-}
-
-.user-menu summary::-webkit-details-marker {
-  display: none;
-}
-
 @media (hover: hover) and (pointer: fine) {
-  .user-menu summary:hover {
+  .menu-trigger:hover {
     background: var(--surface-sunken);
   }
 }
 
-.user-menu[open] summary {
+.menu[data-open] .menu-trigger {
   background: var(--surface-sunken);
 }
 
-.avatar {
-  display: inline-grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--stone);
-  box-shadow: inset 0 0 0 1px var(--stone-edge);
-  color: var(--on-stone);
-  font-size: var(--text-xs);
-  font-weight: 600;
-}
-
-.user-menu-email {
-  max-width: 220px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--muted);
-}
-
-.user-menu .chevron {
-  color: var(--muted);
-  transition: transform var(--duration-press) var(--ease-out);
-}
-
-.user-menu[open] .chevron {
-  transform: rotate(180deg);
-}
-
+/* Closing: 120ms, and clicks go through at once. visibility keeps the closed panel out of the tab order. */
 .menu-panel {
   position: absolute;
-  top: calc(100% + var(--space-1));
-  right: 0;
   z-index: var(--z-overlay);
-  width: max-content;
-  min-width: 220px;
-  max-width: min(320px, calc(100vw - var(--space-6)));
+  left: 0;
+  width: 288px;
+  max-width: calc(100vw - var(--space-6));
   padding: var(--space-1);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);
   box-shadow: var(--shadow-overlay);
-  /* Grows out of its trigger, the avatar at the top right. */
-  transform-origin: top right;
+  opacity: 0;
+  transform: scale(0.97);
+  visibility: hidden;
+  pointer-events: none;
   transition:
-    opacity 150ms var(--ease-out),
-    transform 150ms var(--ease-out);
+    opacity var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out),
+    visibility 0s linear var(--duration-fast);
 }
 
-@starting-style {
-  .user-menu[open] .menu-panel {
-    opacity: 0;
-    transform: scale(0.97);
-  }
+/* inherit, not visible: a panel left open must still hide with the closed drawer around it. */
+.menu[data-open] .menu-panel {
+  opacity: 1;
+  transform: none;
+  visibility: inherit;
+  pointer-events: auto;
+  transition:
+    opacity var(--duration-press) var(--ease-out),
+    transform var(--duration-press) var(--ease-out);
+}
+
+.menu[data-instant] .menu-panel {
+  transition: none;
 }
 
 .menu-caption,
@@ -1323,15 +1336,17 @@ textarea[aria-invalid="true"] {
 }
 
 .menu-caption {
-  padding-top: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--muted);
   font-size: var(--text-xs);
 }
 
 .menu-email {
-  padding-bottom: var(--space-2);
-  overflow-wrap: anywhere;
-  font-weight: 500;
+  margin: 0;
+  padding: 0 var(--space-3);
 }
 
 .menu-section {
@@ -1343,6 +1358,7 @@ textarea[aria-invalid="true"] {
 .menu-item {
   display: flex;
   align-items: center;
+  gap: var(--space-2);
   width: 100%;
   min-height: 32px;
   padding: 0 var(--space-3);
@@ -1352,12 +1368,149 @@ textarea[aria-invalid="true"] {
   color: var(--text);
   font-size: var(--text-sm);
   text-align: left;
+  user-select: none;
+}
+
+/* Rings stay inside: the list scrolls and would cut them. */
+.menu-item:focus-visible {
+  outline-offset: -2px;
+}
+
+.menu-item:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+/* Two lines before cutting: project names often differ only at the end. */
+.menu-item-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-width: 0;
+  margin: 6px 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
+.menu-item .icon {
+  margin-left: auto;
+  visibility: hidden;
+}
+
+.menu-item[aria-current] {
+  font-weight: 500;
+}
+
+.menu-item[aria-current] .icon {
+  visibility: inherit;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .menu-item:hover {
+  .menu-item:hover:not(:disabled) {
     background: var(--surface-sunken);
   }
+}
+
+/* Project: name over organization, because names repeat across organizations. */
+.project-switcher .menu-trigger {
+  border-color: var(--border-strong);
+}
+
+.project-switcher-static {
+  padding: 0 var(--space-2);
+}
+
+.project-switcher-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.4;
+}
+
+.project-switcher-name,
+.project-switcher-org {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-switcher-name {
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.project-switcher-org {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+/* Switching: the new name shows at once, dimmed until its data is here. */
+.menu-trigger[aria-busy="true"] .project-switcher-text {
+  opacity: 0.6;
+}
+
+.project-switcher .menu-panel {
+  top: calc(100% + var(--space-1));
+  transform-origin: top left;
+}
+
+input.project-filter {
+  width: 100%;
+}
+
+input.project-filter:focus-visible {
+  outline-offset: -2px; /* the panel edge is right next to it */
+}
+
+.project-list {
+  max-height: min(360px, 50dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.project-filter-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.project-filter-empty:not(:empty) {
+  padding: var(--space-3);
+}
+
+/* Account: opens upwards from the foot of the sidebar. */
+.user-menu {
+  margin: 0 calc(var(--space-3) * -1);
+  padding: var(--space-2) var(--space-3) 0;
+  border-top: 1px solid var(--border);
+}
+
+.user-menu .menu-panel {
+  left: var(--space-3);
+  bottom: calc(100% - var(--space-1));
+  transform-origin: bottom left;
+}
+
+.avatar {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--stone);
+  box-shadow: inset 0 0 0 1px var(--stone-edge);
+  color: var(--on-stone);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.user-menu-email {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .content main {
@@ -1402,6 +1555,7 @@ textarea[aria-invalid="true"] {
   margin: var(--space-1) 0 0;
   max-width: 72ch;
   color: var(--muted);
+  overflow-wrap: anywhere; /* it may quote a project name */
 }
 
 .page-header-meta {
@@ -1420,7 +1574,8 @@ textarea[aria-invalid="true"] {
   gap: var(--space-2);
 }
 
-/* Login: touchstone panel on the left, form on the right; the panel drops below 900px. */
+/* Login: touchstone panel on the left, form on the right. Below 900px the form comes first and the measurements
+   follow it. The form is also first in the HTML, so Tab starts there. */
 .login-page {
   display: grid;
   grid-template-columns: minmax(320px, 5fr) 7fr;
@@ -1429,7 +1584,7 @@ textarea[aria-invalid="true"] {
 }
 
 .login-aside {
-  position: relative;
+  order: -1;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -1545,9 +1700,47 @@ textarea[aria-invalid="true"] {
   margin: var(--space-1) 0 var(--space-6);
 }
 
-.login-form button {
+.login-form .button {
   width: 100%;
   margin-top: var(--space-2);
+}
+
+.login-field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+/* The toggle sits inside the field, so the text stops before it. */
+.password-field {
+  position: relative;
+  display: grid;
+}
+
+.password-field input {
+  padding-right: 64px;
+}
+
+.password-toggle {
+  position: absolute;
+  inset: 0 0 0 auto;
+  min-width: 56px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  user-select: none;
+}
+
+.password-toggle:focus-visible {
+  outline-offset: -3px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .password-toggle:hover {
+    color: var(--text);
+  }
 }
 
 /* Room for one line, which fits every login error: the panel is centred, so a taller form would move up. */
@@ -1560,13 +1753,27 @@ textarea[aria-invalid="true"] {
     grid-template-columns: 1fr;
   }
 
+  .login-page {
+    grid-template-rows: 1fr auto;
+  }
+
   .login-aside {
+    order: 0;
+    align-items: center;
+    padding: var(--space-6) calc(var(--space-4) + env(safe-area-inset-right, 0px))
+      calc(var(--space-6) + env(safe-area-inset-bottom, 0px)) calc(var(--space-4) + env(safe-area-inset-left, 0px));
+    border-right: 0;
+  }
+
+  /* Said already above the form. */
+  .login-aside > .brand-lockup,
+  .login-aside-body {
     display: none;
   }
 
-  .login-main {
-    place-items: start center;
-    padding-top: 12vh;
+  .login-sample {
+    width: 100%;
+    max-width: 360px;
   }
 
   .login-brand {
@@ -1574,8 +1781,17 @@ textarea[aria-invalid="true"] {
   }
 }
 
-/* Narrow screens: sidebar becomes a drawer over the page. */
-@media (max-width: 767px) {
+/* Phones and tablets: the sidebar becomes a drawer, because beside it the tables would not fit. */
+@media (max-width: 1023px) {
+  html {
+    scroll-padding-top: calc(var(--topbar-height) + env(safe-area-inset-top, 0px) + var(--space-4));
+  }
+
+  /* The page behind the drawer stays where it was. */
+  html:has(.shell[data-nav-open]) {
+    overflow: hidden;
+  }
+
   .shell {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1585,7 +1801,9 @@ textarea[aria-invalid="true"] {
     inset: 0 auto 0 0;
     z-index: var(--z-drawer);
     width: min(280px, 85vw);
-    border-right: 1px solid var(--border);
+    /* Clear of the notch and the home bar; the colour still reaches the screen edge. */
+    padding: calc(var(--space-3) + env(safe-area-inset-top, 0px)) var(--space-3)
+      calc(var(--space-3) + env(safe-area-inset-bottom, 0px)) calc(var(--space-3) + env(safe-area-inset-left, 0px));
     transform: translateX(-100%);
     visibility: hidden;
     transition:
@@ -1620,22 +1838,37 @@ textarea[aria-invalid="true"] {
     display: inline-flex;
   }
 
+  .nav-close {
+    top: calc(env(safe-area-inset-top, 0px) + (var(--topbar-height) - var(--control-height)) / 2);
+  }
+
   .topbar {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-topbar);
+    display: flex;
+    align-items: center;
     gap: var(--space-2);
-    padding: 0 var(--space-4);
+    min-height: calc(var(--topbar-height) + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) calc(var(--space-4) + env(safe-area-inset-right, 0px)) 0
+      calc(var(--space-4) + env(safe-area-inset-left, 0px));
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    font-size: var(--text-sm);
   }
 
-  .project-switcher-label,
-  .user-menu-email {
-    display: none;
+  /* Never wider than the drawer it opens in. */
+  .menu-panel {
+    width: 100%;
   }
 
-  .project-switcher select {
-    max-width: 100%;
+  .user-menu .menu-panel {
+    width: calc(100% - var(--space-3) * 2);
   }
 
   .content main {
-    padding: var(--space-5) var(--space-4) var(--space-7);
+    padding: var(--space-5) calc(var(--space-4) + env(safe-area-inset-right, 0px))
+      calc(var(--space-7) + env(safe-area-inset-bottom, 0px)) calc(var(--space-4) + env(safe-area-inset-left, 0px));
   }
 
   .page-header {
@@ -2399,9 +2632,15 @@ textarea[aria-invalid="true"] {
     font-size: 1rem;
   }
 
-  .sidebar a:not(.brand),
+  /* Taller to touch, same place on screen: the margin takes back what the height adds. */
+  .brand {
+    min-height: 44px;
+    margin: -8px 0;
+  }
+
+  .nav-link,
+  .menu-trigger,
   .menu-item,
-  .project-switcher select,
   .result-detail summary {
     min-height: 44px;
   }
@@ -2418,26 +2657,18 @@ textarea[aria-invalid="true"] {
   }
 
   .button:active:not(:disabled),
-  .login-form button:active:not(:disabled),
   .nav-toggle:active,
-  .user-menu summary:active,
+  .menu-trigger:active,
   .menu-item:active {
     transform: none;
   }
 
-  .user-menu .chevron,
   .sidebar,
   .shell[data-nav-open] .sidebar {
     transition: none;
   }
 
   .menu-panel {
-    transition: opacity 150ms ease;
-  }
-
-  @starting-style {
-    .user-menu[open] .menu-panel {
-      transform: none;
-    }
+    transform: none;
   }
 }

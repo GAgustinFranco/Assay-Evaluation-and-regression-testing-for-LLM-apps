@@ -15,6 +15,7 @@ import {
 import { getProjectContext } from "@/lib/projects-server.ts";
 import type { Run, RunResult } from "@/lib/runs.ts";
 
+import { PageHeader } from "../../_components/page-header.tsx";
 import { NoProject } from "../no-project.tsx";
 import { recordPreference } from "./actions.ts";
 import { CasePair, type OutputView, type SideView } from "./case-pair.tsx";
@@ -38,7 +39,7 @@ export default async function ComparePage({ searchParams }: PageProps<"/compare"
   if (!current) {
     return (
       <>
-        <h1>Compare</h1>
+        <PageHeader title="Compare" />
         <NoProject />
       </>
     );
@@ -81,11 +82,10 @@ export default async function ComparePage({ searchParams }: PageProps<"/compare"
 
   const header = (
     <>
-      <h1>Compare</h1>
-      <p className="muted">
-        Two runs of the same dataset version, side by side. Outputs are shown blind as A and B in a random order per
-        case; reveal the runs only after you pick.
-      </p>
+      <PageHeader
+        title="Compare"
+        description="Two runs of the same dataset version, side by side. Outputs are shown blind as A and B in a random order per case; reveal the runs only after you pick."
+      />
       {picker}
     </>
   );

@@ -57,7 +57,7 @@ Measured contrast (WCAG 2 ratio, light / dark). T31 only estimated these; two va
 - Radius by hierarchy, not one value for all: `--radius-sm` 4px (controls, badges, code),
   `--radius-md` 6px (cards, tables), `--radius-lg` 10px (dialogs/overlays only).
 - Shadows only for things that float (tooltips, menus): `--shadow-overlay`. Cards are flat with a rule.
-- Motion: `--duration-fast` 120ms (color), `--duration-press` 160ms, `--duration-base` 200ms (menus), drawer
+- Motion: `--duration-fast` 120ms (color), `--duration-press` 160ms, menus 160ms in and 120ms out, drawer
   250ms in and 200ms out. Easing `--ease-out` `cubic-bezier(0.23, 1, 0.32, 1)`; the drawer has `--ease-drawer`.
   Everything pressable goes to `scale(0.97)`. Hover styles only apply to a mouse
   (`(hover: hover) and (pointer: fine)`), so they never stick after a tap. No entrance animations on content.
@@ -73,21 +73,34 @@ Measured contrast (WCAG 2 ratio, light / dark). T31 only estimated these; two va
 5. Status is always shape + text + color: each run status has its own icon, so it survives color blindness.
 6. A number appears once per screen. The run page has one measurements table, not tiles + charts + table.
 7. Long names truncate on one line with the full value in `title`; numbers and dates never truncate or wrap.
+   Project names in the switcher menu get two lines, because they often differ only at the end.
 8. At 767px and below, the runs and measurements tables turn into stacked rows. Touch targets are 44px on
    coarse pointers.
 9. A skeleton has the same rows and heights as the page it stands for. Messages that arrive late (form errors)
    go below the button, so nothing moves under the pointer.
 
 ```
-+----------+-------------------------------------------+
-| Assay    | project ▾                        user  out |
-|          +-------------------------------------------+
-| ▌Runs    | Page title                     [primary]  |
-|  Datasets| one-line description                      |
-|  Prompts | ----------------------------------------- |
-|  ...     | table / cards, left-aligned               |
-+----------+-------------------------------------------+
++-----------+------------------------------------------+
+| Assay     | Page title                    [primary]  |
+| project ▾ | one-line description                     |
+|           | ---------------------------------------- |
+| ▌Runs     | table / cards, left-aligned              |
+|  Compare  |                                          |
+|  ...      |                                          |
+| account ▴ |                                          |
++-----------+------------------------------------------+
 ```
+
+## Shell
+
+- The sidebar reads from scope to place to person: project at the top, sections in the middle, account at the foot.
+  Only the section list scrolls. There is no top bar on wide screens.
+- Below 1024px the sidebar is a drawer and a top bar shows the menu button and the current project. Beside a
+  sidebar the measurements table needs that width.
+- Menus (`menu.tsx`) are disclosures: Escape closes and returns focus, leaving with Tab closes, arrows move. Moving
+  through projects never switches; only a click or Enter does. Opened from the keyboard, they do not animate.
+- The project list gets a filter above 8 projects and is plain text when there is only one.
+- Section icons are 16px line drawings of what the page does. The overview icon is an interval.
 
 ## What v2 changed, and why
 
@@ -96,6 +109,13 @@ Measured contrast (WCAG 2 ratio, light / dark). T31 only estimated these; two va
   same figures were shown three times. An interval on a scale shows value and uncertainty together.
 - Dropped: the decorative gradient on the login page. It now shows real case-study results.
 - Rejected: the blue and amber palette with Fira fonts suggested by `ui-ux-pro-max`; it is a stock dashboard look.
+
+## What T32b changed in the shell and login
+
+- The top bar on wide screens is gone: it held only two controls and cost a row on every page.
+- A native select became a menu, because arrow keys on a closed select switched the project by accident.
+- Switching project on a detail page goes to that section's list, since the item belongs to the old project.
+- On small screens the login form comes before the measurements. The password can be shown.
 
 ## Review against generic "AI app" defaults
 

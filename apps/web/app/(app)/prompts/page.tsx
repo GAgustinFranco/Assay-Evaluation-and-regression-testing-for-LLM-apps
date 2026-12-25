@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getServerApiClient } from "@/lib/auth/server.ts";
 import { getProjectContext } from "@/lib/projects-server.ts";
 
+import { PageHeader } from "../../_components/page-header.tsx";
 import { ActionForm } from "../action-form.tsx";
 import { NoProject } from "../no-project.tsx";
 import { createPrompt } from "./actions.ts";
@@ -12,7 +13,7 @@ export default async function PromptsPage() {
   if (!current) {
     return (
       <>
-        <h1>Prompts</h1>
+        <PageHeader title="Prompts" />
         <NoProject />
       </>
     );
@@ -25,7 +26,7 @@ export default async function PromptsPage() {
 
   return (
     <>
-      <h1>Prompts</h1>
+      <PageHeader title="Prompts" description="Versioned templates, so two runs can be compared fairly." />
       {prompts.length === 0 ? (
         <p className="muted">No prompts in {current.name} yet.</p>
       ) : (

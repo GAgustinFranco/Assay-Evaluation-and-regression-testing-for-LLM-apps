@@ -4,16 +4,16 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 interface ShellFrameProps {
-  /** Sidebar contents (brand + nav), rendered on the server and passed in as a prop. */
+  /** Sidebar contents (brand, project, nav, account), rendered on the server and passed in as a prop. */
   sidebar: ReactNode;
-  /** Right side of the top bar (project switcher, user menu). */
+  /** What the narrow-screen top bar shows next to the menu button. Wide screens have no top bar. */
   topbar: ReactNode;
   children: ReactNode;
 }
 
 /**
  * Client part of the app shell: owns the "mobile nav open" state. On wide screens the sidebar is
- * always visible and the toggle is hidden by CSS; on narrow screens the sidebar becomes a drawer.
+ * always visible and the top bar is hidden by CSS; on narrow screens the sidebar becomes a drawer.
  */
 export function ShellFrame({ sidebar, topbar, children }: ShellFrameProps) {
   const [open, setOpen] = useState(false);
@@ -42,7 +42,7 @@ export function ShellFrame({ sidebar, topbar, children }: ShellFrameProps) {
       if (event.key === "Escape") close();
     };
     // Widening past the drawer breakpoint must not leave the page inert behind a drawer that is gone.
-    const wide = window.matchMedia("(min-width: 768px)");
+    const wide = window.matchMedia("(min-width: 1024px)");
     const onWide = () => wide.matches && setOpen(false);
     window.addEventListener("keydown", onKeyDown);
     wide.addEventListener("change", onWide);

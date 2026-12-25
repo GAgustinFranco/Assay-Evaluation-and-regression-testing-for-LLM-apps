@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { createApiClient } from "./api/client.ts";
-import { listProjects, pickProject } from "./projects.ts";
+import { groupProjects, listProjects, pickProject } from "./projects.ts";
 
 const A = { id: "a", name: "Alpha", organizationName: "Org" };
 const B = { id: "b", name: "Beta", organizationName: "Org" };
@@ -31,4 +31,15 @@ test("lists projects of every organization, labelled with the organization", asy
     { id: "a", name: "Alpha", organizationName: "One" },
     { id: "b", name: "Beta", organizationName: "Two" },
   ]);
+});
+
+test("groups projects by organization and filters by either name", () => {
+  const C = { id: "c", name: "Gamma", organizationName: "Other" };
+  assert.deepEqual(groupProjects([A, C, B]), [
+    { organizationName: "Org", projects: [A, B] },
+    { organizationName: "Other", projects: [C] },
+  ]);
+  assert.deepEqual(groupProjects([A, B, C], " BETA "), [{ organizationName: "Org", projects: [B] }]);
+  assert.deepEqual(groupProjects([A, B, C], "other"), [{ organizationName: "Other", projects: [C] }]);
+  assert.deepEqual(groupProjects([A], "zzz"), []);
 });

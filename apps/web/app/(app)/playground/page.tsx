@@ -1,6 +1,7 @@
 import { getServerApiClient } from "@/lib/auth/server.ts";
 import { getProjectContext } from "@/lib/projects-server.ts";
 
+import { PageHeader } from "../../_components/page-header.tsx";
 import { NoProject } from "../no-project.tsx";
 import { PlaygroundForm, type SavedPrompt } from "./playground-form.tsx";
 
@@ -9,7 +10,7 @@ export default async function PlaygroundPage() {
   if (!current) {
     return (
       <>
-        <h1>Playground</h1>
+        <PageHeader title="Playground" />
         <NoProject />
       </>
     );
@@ -38,11 +39,10 @@ export default async function PlaygroundPage() {
 
   return (
     <>
-      <h1>Playground</h1>
-      <p className="muted">
-        Try a prompt on a model and watch the tokens stream in. Nothing is saved; cost is an estimate
-        at list prices (free tiers and local models cost nothing).
-      </p>
+      <PageHeader
+        title="Playground"
+        description="Try a prompt on a model and watch the tokens stream in. Nothing is saved; cost is an estimate at list prices (free tiers and local models cost nothing)."
+      />
       <PlaygroundForm projectId={current.id} prompts={saved} />
     </>
   );

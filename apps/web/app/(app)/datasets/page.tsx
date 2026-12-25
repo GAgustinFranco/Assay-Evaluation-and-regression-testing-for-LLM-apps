@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getServerApiClient } from "@/lib/auth/server.ts";
 import { getProjectContext } from "@/lib/projects-server.ts";
 
+import { PageHeader } from "../../_components/page-header.tsx";
 import { ActionForm } from "../action-form.tsx";
 import { NoProject } from "../no-project.tsx";
 import { createDataset } from "./actions.ts";
@@ -12,7 +13,7 @@ export default async function DatasetsPage() {
   if (!current) {
     return (
       <>
-        <h1>Datasets</h1>
+        <PageHeader title="Datasets" />
         <NoProject />
       </>
     );
@@ -25,7 +26,7 @@ export default async function DatasetsPage() {
 
   return (
     <>
-      <h1>Datasets</h1>
+      <PageHeader title="Datasets" description="The questions and expected answers every run is scored on." />
       {datasets.length === 0 ? (
         <p className="muted">No datasets in {current.name} yet.</p>
       ) : (

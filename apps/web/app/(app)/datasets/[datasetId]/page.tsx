@@ -6,6 +6,7 @@ import { parseVersionParam } from "@/lib/forms.ts";
 import { isCandidateReference } from "@/lib/online-eval.ts";
 import { getProjectContext } from "@/lib/projects-server.ts";
 
+import { PageHeader } from "../../../_components/page-header.tsx";
 import { ActionForm } from "../../action-form.tsx";
 import { importDatasetCsv, sampleProductionTraces, updateDataset } from "../actions.ts";
 import { CandidateBadge } from "./candidate-badge.tsx";
@@ -38,11 +39,12 @@ export default async function DatasetPage({ params, searchParams }: PageProps<"/
 
   return (
     <>
-      <p>
-        <Link href="/datasets">← Datasets</Link>
-      </p>
-      <h1>{dataset.name}</h1>
-      {dataset.description && <p className="muted">{dataset.description}</p>}
+      <nav aria-label="Breadcrumb" className="breadcrumb">
+        <Link href="/datasets">Datasets</Link>
+        <span aria-hidden="true">/</span>
+        <span className="mono">{dataset.id.slice(0, 8)}</span>
+      </nav>
+      <PageHeader title={dataset.name} description={dataset.description} />
 
       <div className="columns">
         <section className="card">
