@@ -15,19 +15,25 @@ export async function POST(request: Request): Promise<Response> {
   const token = (await cookies()).get(ACCESS_COOKIE)?.value;
   if (!token) return Response.json({ detail: "Not authenticated" }, { status: 401 });
 
-  const upstream = await fetch(`${getApiBaseUrl()}/projects/${projectId}/playground/stream`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-      Accept: "text/event-stream",
-    },
-    body: await request.text(),
-    // When the user presses Stop (or leaves), the browser aborts; aborting the upstream fetch
-    // closes the API connection, which cancels the generation there too.
-    signal: request.signal,
-    cache: "no-store",
-  });
+  let upstream: Response;
+  try {
+    upstream = await fetch(`${getApiBaseUrl()}/projects/${projectId}/playground/stream`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        Accept: "text/event-stream",
+      },
+      body: await request.text(),
+      // When the user presses Stop (or leaves), the browser aborts; aborting the upstream fetch
+      // closes the API connection, which cancels the generation there too.
+      signal: request.signal,
+      cache: "no-store",
+    });
+  } catch {
+    // Also reached when the browser aborts first; then nobody reads this answer.
+    return Response.json({ detail: "The API did not answer. Check that it is running, then try again." }, { status: 502 });
+  }
 
   return new Response(upstream.body, {
     status: upstream.status,

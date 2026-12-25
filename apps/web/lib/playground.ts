@@ -2,6 +2,7 @@
 // EventSource cannot POST or send an Authorization header, so the page uses fetch and reads
 // `response.body` (a ReadableStream of bytes) with the small SSE parser below.
 import type { Schemas } from "./api/client.ts";
+import { apiErrorMessage } from "./api/errors.ts";
 
 export type PlaygroundRequest = Schemas["PlaygroundRequest"];
 export type ProviderName = NonNullable<PlaygroundRequest["provider"]>;
@@ -24,19 +25,7 @@ export interface PlaygroundResult {
 export type PlaygroundEvent =
   | { type: "token"; text: string }
   | { type: "done"; result: PlaygroundResult }
-  | { type: "error"; detail: string };
-
-const PLACEHOLDER = /\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}/g;
-
-/** `{{ name }}` variables in order of first appearance (same syntax as the API). */
-export function templateVariables(template: string): string[] {
-  const names: string[] = [];
-  for (const match of template.matchAll(PLACEHOLDER)) {
-    const name = match[1] as string;
-    if (!names.includes(name)) names.push(name);
-  }
-  return names;
-}
+  | { type: "error"; detail: string; retryable: boolean };
 
 export interface PlaygroundInput {
   promptId: string; // "" = ad-hoc template
@@ -75,7 +64,9 @@ function toEvent(name: string, data: string): PlaygroundEvent | null {
   const record = payload as Record<string, unknown>;
   if (name === "token" && typeof record.text === "string") return { type: "token", text: record.text };
   if (name === "done") return { type: "done", result: record as unknown as PlaygroundResult };
-  if (name === "error") return { type: "error", detail: String(record.detail ?? "Provider error") };
+  if (name === "error") {
+    return { type: "error", detail: String(record.detail ?? "Provider error"), retryable: record.retryable === true };
+  }
   return null;
 }
 
@@ -122,11 +113,33 @@ export async function readEventStream(
   for (const event of parse(decoder.decode() + "\n\n")) onEvent(event);
 }
 
-export function formatCost(usd: number): string {
-  return usd === 0 ? "$0 (free/local)" : `$${usd.toFixed(6)}`;
+/** What to say when the request was refused or never became a stream; null when the session ended (a redirect to login). */
+export function requestProblem(status: number, redirected: boolean, payload: unknown): string | null {
+  if (status === 401 || redirected) return null;
+  if (payload === null) return `The server answered with an error (HTTP ${status}). Nothing was generated.`;
+  return apiErrorMessage(status, payload);
 }
 
-export function formatMs(ms: number | null): string {
-  if (ms === null) return "—";
+/** True when the model used every token it was allowed, so the text probably stops mid-sentence. */
+export function reachedLimit(result: PlaygroundResult, maxTokens: number | undefined): boolean {
+  return maxTokens !== undefined && result.output_tokens >= maxTokens;
+}
+
+/** Below this, the whole answer came in one piece and a speed would be made up. */
+const MIN_GENERATION_MS = 50;
+
+/** Output tokens per second after the first one arrived; null when it can't be told. */
+export function tokensPerSecond(result: PlaygroundResult): number | null {
+  if (result.ttft_ms === null) return null;
+  const generating = result.total_ms - result.ttft_ms;
+  return generating < MIN_GENERATION_MS ? null : result.output_tokens / (generating / 1000);
+}
+
+export function formatCost(usd: number): string {
+  if (usd === 0) return "$0";
+  return usd < 0.000001 ? "<$0.000001" : `$${usd.toFixed(6)}`;
+}
+
+export function formatMs(ms: number): string {
   return ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${Math.round(ms)} ms`;
 }

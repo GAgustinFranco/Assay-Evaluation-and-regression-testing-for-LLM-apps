@@ -159,6 +159,23 @@ Measured contrast (WCAG 2 ratio, light / dark). T31 only estimated these; two va
 - Calibration opens with a sentence that states the result; the tables under it are the evidence.
 - Exception to title case, which the web guidelines ask for: this app uses sentence case everywhere.
 
+## What T36 changed in the playground and case study
+
+- One button is Run and then Stop, in the same place, so focus and pointer never have to move. It swaps with no fade.
+- The answer box and the measurements have a fixed size from the start. Nothing on the page moves while text arrives.
+- The box follows the text until the reader scrolls up, and follows again near the end.
+- Every ending has its own words, placed where the text stops: stopped, cut off, token limit, failed, signed out.
+  Partial text always stays and can be copied.
+- The status badge announces each step to screen readers, not each token. Numbers that were not measured show a dash.
+- The loading screen reuses the form's texts and sizes, so the real form lands exactly on top of it.
+- The case study opens with its conclusion and the six scores behind it. The headline is a claim only while the data in
+  the report supports it; otherwise it falls back to a neutral title.
+- Interval streaks are the only chart, all differences share one scale, and every value is also printed. The weak
+  agreement between judge and person sits under the first chart, not in a footnote.
+- Reading widths there are in em, not ch: a ch changes with the web font, and that moved the whole page.
+- Exceptions to the web guidelines: sentence case, as everywhere, and no warning on leaving the playground, because the page
+  says that nothing is stored.
+
 ## Review against generic "AI app" defaults
 
 - First draft kept the old indigo accent (`#3B5BDB`) on grey: that is the stock SaaS dashboard. Replaced

@@ -265,7 +265,7 @@ T31 tokens, keep `lib/` logic and tests intact, verify in the browser (light + d
   review and calibration pages.
   - Done when: side-by-side pairs are easy to scan, review keyboard shortcuts are visible, the confusion matrix
     and agreement numbers are legible; all three follow the patterns.
-- [ ] **T36 [opt] Playground and case study UI** (`feat/t36-ui-playground-case-study`) — Streaming playground and
+- [x] **T36 [opt] Playground and case study UI** (`feat/t36-ui-playground-case-study`) — Streaming playground and
   public case-study page.
   - Done when: playground streaming output, token/cost info and controls are polished; the case-study page
     reads as a portfolio showcase (hero, findings, charts) and works on mobile.

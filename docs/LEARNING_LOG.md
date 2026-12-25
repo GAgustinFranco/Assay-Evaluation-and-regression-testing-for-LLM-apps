@@ -292,3 +292,10 @@ interview question with a short answer.
 - Trade-off: run names load only after a pick, so a blind review stays blind, but seeing them costs one more request.
 - Q: How do you prove a review is blind? A: search the HTML and every response for the model and judge values, not just the
   screen; before this task the page carried 600 judge scores that nobody could see.
+
+## T36 — Playground and case study UI
+- Concepts: an `AbortController` ends the browser's request and, through our route, the model's; `useSyncExternalStore` tells
+  when React has taken over the server's HTML; the CSS unit `ch` depends on the font, so it moves text when a web font arrives.
+- Trade-off: text is painted at most every 50 ms, so fast models do not flood React, but each token shows slightly late.
+- Q: How do you know a stream really finished? A: only the final `done` event says so; a connection that just closes is
+  shown as cut, with the partial text kept.

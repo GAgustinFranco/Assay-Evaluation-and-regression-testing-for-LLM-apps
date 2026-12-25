@@ -11,15 +11,17 @@ interface StreakProps {
   low: number;
   high: number;
   mean: number;
-  /** End of the scale; every scale starts at 0. */
+  /** Start of the scale: 0, except for differences, which can be negative and get a dashed line at 0. */
+  min?: number;
   max: number;
 }
 
 /** The interval as a gold streak, the mean as a mark across it. Decorative twin of the printed values. */
-export function Streak({ low, high, mean, max }: StreakProps) {
-  const geometry = intervalGeometry(low, high, mean, 0, max);
+export function Streak({ low, high, mean, min = 0, max }: StreakProps) {
+  const geometry = intervalGeometry(low, high, mean, min, max);
   return (
     <span className="streak" aria-hidden="true">
+      {geometry.zero !== null && <span className="streak-zero" style={{ left: `${geometry.zero}%` }} />}
       <span className="streak-range" style={{ left: `${geometry.left}%`, width: `${geometry.width}%` }} />
       <span className="streak-mark" style={{ left: `${geometry.point}%` }} />
     </span>
