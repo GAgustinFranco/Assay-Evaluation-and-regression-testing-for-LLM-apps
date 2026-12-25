@@ -1,33 +1,31 @@
 "use client";
-// One case of the blind comparator: outputs labelled A/B, a pick form, and a reveal toggle.
+// One case of the blind comparator. Its props hold two unnamed answers and nothing else: which run wrote them,
+// their judge scores and their failed checks come from the server only after a pick is stored.
+import Link from "next/link";
+import { startTransition, useActionState, useId, useOptimistic, useState, useTransition, type FormEvent } from "react";
 
-import { useActionState, useState } from "react";
+import { parsePick, repetitionsLabel, type Answer, type Pick } from "@/lib/compare.ts";
+import { INITIAL_FORM_STATE } from "@/lib/forms.ts";
+import { humanize } from "@/lib/format.ts";
 
-import type { Pick } from "@/lib/compare.ts";
-import { INITIAL_FORM_STATE, type FormState } from "@/lib/forms.ts";
+import { guarded, type FormAction } from "../guarded.ts";
+import { LongText } from "../long-text.tsx";
+import type { Reveal, RevealedSide } from "./actions.ts";
 
-export interface OutputView {
-  repetition: number;
-  output: string | null;
-  error: string | null;
-  failedChecks: string[];
-  judgeScore: number | null;
-}
-
-export interface SideView {
-  label: "A" | "B";
-  /** Shown only after "Reveal", e.g. "baseline · run 1a2b3c4d · gemini-2.0-flash". */
-  identity: string;
-  outputs: OutputView[];
-}
+/** Answers are read in full to be judged, so they are cut much later than text in a table. */
+const ANSWER_LINES = 14;
 
 interface CasePairProps {
   caseKey: string;
   category: string;
-  input: string;
-  sides: [SideView, SideView];
+  question: string;
+  expected: string;
+  /** In screen order: A, then B. */
+  sides: [Answer[], Answer[]];
+  repetitions: number;
   currentPick: Pick | null;
-  action: (previous: FormState, formData: FormData) => Promise<FormState>;
+  pick: FormAction;
+  reveal: () => Promise<Reveal>;
 }
 
 const PICKS: { value: Pick; label: string }[] = [
@@ -36,71 +34,181 @@ const PICKS: { value: Pick; label: string }[] = [
   { value: "B", label: "B is better" },
 ];
 
-export function CasePair({ caseKey, category, input, sides, currentPick, action }: CasePairProps) {
-  const [state, formAction, pending] = useActionState(action, INITIAL_FORM_STATE);
-  const [revealed, setRevealed] = useState(false);
+/** The button that reveals the runs goes away when they appear, so the focus moves on to them. */
+function focusOnMount(node: HTMLElement | null) {
+  node?.focus({ preventScroll: true });
+}
+
+export function CasePair(props: CasePairProps) {
+  const { caseKey, category, question, expected, sides, repetitions } = props;
+  const [saved, setSaved] = useState(props.currentPick);
+  const [shown, showNow] = useOptimistic(saved); // the button fills at once and goes back if saving fails
+  const [state, submit, saving] = useActionState(async (previous: typeof INITIAL_FORM_STATE, formData: FormData) => {
+    const result = await guarded(props.pick)(previous, formData);
+    if (!result.error) startTransition(() => setSaved(parsePick(String(formData.get("pick")))));
+    return result;
+  }, INITIAL_FORM_STATE);
+  const [revealed, setRevealed] = useState<Reveal | null>(null);
+  const [revealing, startReveal] = useTransition();
+  const titleId = useId();
+
+  const error = state.error ?? revealed?.error;
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const button = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    const pick = parsePick(button?.value ?? "");
+    // The buttons are not disabled while saving: a disabled button loses the keyboard focus.
+    if (!pick || saving || revealing || revealed?.sides) return;
+    const formData = new FormData();
+    formData.set("pick", pick);
+    startTransition(() => {
+      showNow(pick);
+      submit(formData);
+    });
+  }
+
+  function onReveal() {
+    if (revealing) return;
+    startReveal(async () => {
+      const result = await props.reveal().catch(() => ({ error: "The server did not answer. Try again." }));
+      startTransition(() => setRevealed(result));
+    });
+  }
 
   return (
-    <article className="card">
+    <article className="pair" aria-labelledby={titleId}>
       <header className="pair-header">
-        <h3>
-          <span className="mono">{caseKey}</span> <span className="muted small">{category}</span>
+        <h3 id={titleId} className="mono truncate" title={caseKey} translate="no">
+          {caseKey}
         </h3>
-        <button type="button" className="link-button small" onClick={() => setRevealed((value) => !value)}>
-          {revealed ? "Hide runs" : "Reveal runs"}
-        </button>
-      </header>
-      <details>
-        <summary className="small muted">Prompt sent</summary>
-        <pre className="code-block">{input}</pre>
-      </details>
-      <div className="columns">
-        {sides.map((side) => (
-          <section key={side.label} className="pair-side">
-            <h4>
-              {side.label}
-              {revealed && <span className="muted small"> — {side.identity}</span>}
-            </h4>
-            {side.outputs.map((output) => (
-              <div key={output.repetition}>
-                {side.outputs.length > 1 && <p className="muted small">Repetition {output.repetition + 1}</p>}
-                {output.output !== null && <pre className="code-block">{output.output}</pre>}
-                {output.error && <p className="form-error small">{output.error}</p>}
-                {output.failedChecks.map((name) => (
-                  <p key={name} className="text-error small">
-                    ✗ {name}
-                  </p>
-                ))}
-                {revealed && output.judgeScore !== null && (
-                  <p className="muted small">Judge score {output.judgeScore.toFixed(2)}</p>
-                )}
-              </div>
-            ))}
-          </section>
-        ))}
-      </div>
-      {/* React passes the clicked button's name/value in the FormData, so one form serves 3 picks. */}
-      <form action={formAction} className="inline-form pick-form">
-        {PICKS.map((pick) => (
-          <button
-            key={pick.value}
-            type="submit"
-            name="pick"
-            value={pick.value}
-            className={currentPick === pick.value ? "button" : "button button-outline"}
-            aria-pressed={currentPick === pick.value}
-            disabled={pending}
-          >
-            {pick.label}
-          </button>
-        ))}
-        {state.error && (
-          <span role="alert" className="form-error small">
-            {state.error}
+        {category && (
+          <span className="muted small truncate" title={category}>
+            {category}
           </span>
         )}
-        {!state.error && currentPick === null && <span className="muted small">Not rated yet</span>}
+      </header>
+      <div className="case-question">
+        <div>
+          <p className="output-label small">Prompt</p>
+          <LongText text={question} label={`the prompt of ${caseKey}`} lines={ANSWER_LINES} />
+        </div>
+        {expected && (
+          <div>
+            <p className="output-label small">Expected answer</p>
+            <LongText text={expected} label={`the expected answer of ${caseKey}`} lines={ANSWER_LINES} />
+          </div>
+        )}
+      </div>
+      <div className="pair-sides">
+        {sides.map((answers, index) => {
+          const label = index === 0 ? "A" : "B";
+          return (
+            <section key={label} className="answer" data-picked={shown === label || undefined}>
+              <h4>
+                <span className="visually-hidden">Answer </span>
+                {label}
+              </h4>
+              {answers.map((answer) => (
+                <div key={answer.repetitions[0]} className="answer-text">
+                  {repetitions > 1 && (
+                    <p className="output-label small">{repetitionsLabel(answer.repetitions, repetitions)}</p>
+                  )}
+                  {answer.text === null ? (
+                    <p className="muted">No answer. The generation failed.</p>
+                  ) : answer.text.trim() === "" ? (
+                    <p className="muted">Empty answer.</p>
+                  ) : (
+                    <LongText text={answer.text} label={`answer ${label}`} lines={ANSWER_LINES} />
+                  )}
+                </div>
+              ))}
+            </section>
+          );
+        })}
+      </div>
+      <form onSubmit={onSubmit} className="pick-form" aria-busy={saving || revealing}>
+        <div className="pick-buttons" role="group" aria-label={`Your pick for ${caseKey}`}>
+          {PICKS.map((pick) => (
+            <button
+              key={pick.value}
+              type="submit"
+              value={pick.value}
+              className="button button-outline"
+              aria-pressed={shown === pick.value}
+              aria-disabled={(revealed?.sides && shown !== pick.value) || undefined}
+            >
+              {pick.label}
+            </button>
+          ))}
+        </div>
+        {/* One slot of fixed height for whatever comes after the pick. */}
+        <div className="pick-after small">
+          {revealed?.sides ? (
+            <span className="muted">Your pick is locked now that you have seen the runs.</span>
+          ) : saved ? (
+            <button type="button" className="link-button" onClick={onReveal}>
+              {revealing ? "Loading runs…" : "Show runs"}
+              <span className="visually-hidden"> of {caseKey}</span>
+            </button>
+          ) : (
+            !error && <span className="muted">You can see the runs after you pick.</span>
+          )}
+          {error && (
+            <span role="alert" className="form-error">
+              {error}
+            </span>
+          )}
+        </div>
+        <p role="status" className="visually-hidden">
+          {state.message}
+        </p>
       </form>
+      {revealed?.sides && (
+        <div
+          ref={focusOnMount}
+          tabIndex={-1}
+          role="group"
+          aria-label={`Runs of ${caseKey}`}
+          className="pair-sides pair-reveal"
+        >
+          {revealed.sides.map((side) => (
+            <RevealedRun key={side.label} side={side} />
+          ))}
+        </div>
+      )}
     </article>
+  );
+}
+
+function RevealedRun({ side }: { side: RevealedSide }) {
+  const judged = side.judgeScores.some((score) => score !== null);
+  return (
+    <dl className="reveal">
+      <div>
+        <dt>
+          {side.label} is the {side.role}
+        </dt>
+        <dd>
+          <Link href={`/runs/${side.runId}`} translate="no">
+            {side.model}
+          </Link>
+        </dd>
+      </div>
+      <div>
+        <dt>{side.judgeScores.length > 1 ? "Judge scores" : "Judge score"}</dt>
+        <dd>{judged ? side.judgeScores.map((score) => score?.toFixed(2) ?? "none").join(", ") : "Not judged"}</dd>
+      </div>
+      <div>
+        <dt>Failed checks</dt>
+        <dd>{side.failedChecks.length > 0 ? side.failedChecks.map(humanize).join(", ") : "None"}</dd>
+      </div>
+      {side.errors.map((error) => (
+        <div key={error}>
+          <dt>Error</dt>
+          <dd className="mono">{error}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

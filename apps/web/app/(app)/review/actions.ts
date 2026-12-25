@@ -1,6 +1,6 @@
 "use server";
 // Stores the current user's label for one result, then refreshes the page so the queue advances.
-// A revisited item (`?result=` in the URL) redirects back to the plain queue URL to advance too.
+// A revisited item (`?result=` in the URL) redirects back to the next item without a label.
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
@@ -15,7 +15,8 @@ export async function recordLabel(
   runId: string,
   resultId: string,
   retest: boolean,
-  queueHref: string | null,
+  /** Where to go next when an item was opened by its URL; otherwise the page finds the next one. */
+  nextHref: string | null,
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
@@ -29,7 +30,7 @@ export async function recordLabel(
     body: { label, retest },
   });
   if (!data) return failure(apiErrorMessage(response.status, error));
-  if (queueHref) redirect(queueHref);
+  if (nextHref) redirect(nextHref);
   refresh();
   return success(`Saved: ${label}.`);
 }

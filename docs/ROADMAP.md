@@ -261,7 +261,7 @@ T31 tokens, keep `lib/` logic and tests intact, verify in the browser (light + d
   CSV import and trace-sampling forms.
   - Done when: lists, forms and version diff follow the patterns; forms have inline errors and pending states;
     long content (questions, prompts) truncates or wraps cleanly; empty states guide the next action.
-- [ ] **T35 [opt] Compare, review and calibration UI** (`feat/t35-ui-compare-review`) — Comparator, blind
+- [x] **T35 [opt] Compare, review and calibration UI** (`feat/t35-ui-compare-review`) — Comparator, blind
   review and calibration pages.
   - Done when: side-by-side pairs are easy to scan, review keyboard shortcuts are visible, the confusion matrix
     and agreement numbers are legible; all three follow the patterns.

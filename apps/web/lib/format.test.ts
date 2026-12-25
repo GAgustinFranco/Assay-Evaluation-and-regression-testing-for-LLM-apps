@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { formatCount, formatDuration, formatMeasure, humanize, niceMax } from "./format.ts";
+import {
+  blindRunLabel,
+  formatCount,
+  formatDifference,
+  formatDuration,
+  formatMeasure,
+  humanize,
+  niceMax,
+  runLabel,
+} from "./format.ts";
 
 test("identifiers become sentence-case text", () => {
   assert.equal(humanize("no_hallucination"), "No hallucination");
@@ -40,4 +49,16 @@ test("axis ends round up to a readable number", () => {
   assert.equal(niceMax(0.6), 1);
   assert.equal(niceMax(21), 25);
   assert.equal(niceMax(0), 1);
+});
+
+test("run labels name the model, except for a blind task", () => {
+  const run = { id: "a4f439b3-c602", model: "gemma3", created_at: "2026-12-20T10:00:00Z", status: "failed" } as const;
+  assert.match(runLabel(run), /^gemma3, .+, a4f439b3, failed$/);
+  assert.doesNotMatch(blindRunLabel(run), /gemma/);
+});
+
+test("differences always show their direction", () => {
+  assert.ok(formatDifference("judge_score", 0.12).startsWith("+"));
+  assert.ok(formatDifference("latency_ms", -340).startsWith("−"));
+  assert.equal(formatDifference("latency_ms", 0), formatMeasure("latency_ms", 0));
 });

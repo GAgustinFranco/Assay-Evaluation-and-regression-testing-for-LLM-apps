@@ -69,3 +69,22 @@ export function formatCreated(value: string): string {
   const date = new Date(value);
   return (date.getFullYear() === new Date().getFullYear() ? CREATED : CREATED_EARLIER_YEAR).format(date);
 }
+
+type RunName = { id: string; model: string; status: string; created_at: string };
+
+/** A run in a list to choose from. */
+export function runLabel(run: RunName): string {
+  const status = run.status === "completed" ? "" : `, ${run.status}`;
+  return `${run.model}, ${formatCreated(run.created_at)}, ${run.id.slice(0, 8)}${status}`;
+}
+
+/** A run in a list for a blind task: which model answered is left out. */
+export function blindRunLabel(run: RunName): string {
+  return `Run ${run.id.slice(0, 8)}, ${formatCreated(run.created_at)}`;
+}
+
+/** A signed change in a metric: "+0.12", "−340 ms". */
+export function formatDifference(name: string, value: number): string {
+  const text = formatMeasure(name, Math.abs(value));
+  return value === 0 ? text : `${value > 0 ? "+" : "−"}${text}`;
+}

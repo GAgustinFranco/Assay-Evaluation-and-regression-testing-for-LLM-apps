@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  agreed,
   buildRetestQueue,
   formatKappa,
   formatPercent,
   kappaBand,
   parseCalibrationQuery,
   rowShare,
+  rowTotal,
   selectVersion,
   type Agreement,
   type VersionCalibration,
@@ -35,8 +37,9 @@ test("formats percent and kappa, with a dash when undefined", () => {
 });
 
 test("reads kappa with the Landis & Koch bands", () => {
-  assert.deepEqual([-0.1, 0.1, 0.3, 0.5, 0.7, 0.9, null].map(kappaBand), [
+  assert.deepEqual([-0.1, 0, 0.1, 0.3, 0.5, 0.7, 0.9, null].map(kappaBand), [
     "worse than chance",
+    "no better than chance",
     "slight",
     "fair",
     "moderate",
@@ -85,4 +88,15 @@ test("retest queue samples only first-pass labelled results, seeded and stable",
 test("parses ?rubric=&version=", () => {
   assert.deepEqual(parseCalibrationQuery({ rubric: "r1", version: "2" }), { rubric: "r1", version: 2 });
   assert.deepEqual(parseCalibrationQuery({ version: "x" }), { rubric: null, version: null });
+});
+
+test("agreement is the diagonal, a row total is everything one label got", () => {
+  const matrix = [
+    [5, 1, 0],
+    [2, 3, 1],
+    [0, 0, 4],
+  ];
+  assert.equal(agreed(matrix), 12);
+  assert.equal(rowTotal(matrix[1]), 6);
+  assert.equal(agreed([]), 0);
 });

@@ -20,12 +20,20 @@ export function formatKappa(value: number | null | undefined): string {
 export function kappaBand(kappa: number | null | undefined): string {
   if (kappa === null || kappa === undefined) return "undefined";
   if (kappa < 0) return "worse than chance";
+  if (kappa === 0) return "no better than chance";
   if (kappa <= 0.2) return "slight";
   if (kappa <= 0.4) return "fair";
   if (kappa <= 0.6) return "moderate";
   if (kappa <= 0.8) return "substantial";
   return "almost perfect";
 }
+
+/** Pairs on the diagonal: how many times both gave the same label. */
+export function agreed(matrix: readonly (readonly number[])[]): number {
+  return matrix.reduce((sum, row, index) => sum + (row[index] ?? 0), 0);
+}
+
+export const rowTotal = (row: readonly number[]): number => row.reduce((sum, count) => sum + count, 0);
 
 /** The version to detail: the one asked for, else the newest with judge-vs-human pairs, else the newest. */
 export function selectVersion(
@@ -38,7 +46,7 @@ export function selectVersion(
 
 /** Share of the row (0..1) in one cell: how often each true class was read as each other class. */
 export function rowShare(matrix: readonly (readonly number[])[], row: number, column: number): number {
-  const total = matrix[row].reduce((sum, count) => sum + count, 0);
+  const total = rowTotal(matrix[row]);
   return total === 0 ? 0 : matrix[row][column] / total;
 }
 

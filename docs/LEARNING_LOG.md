@@ -285,3 +285,10 @@ interview question with a short answer.
 - Trade-off: checking the CSV in the browser gives instant row errors, but the rules now live in two places; the API stays the authority.
 - Q: Why validate again on the server? A: browser checks are for the user's comfort; anyone can call the API directly, and only
   the server sees conflicts such as a duplicate name.
+
+## T35 — Compare, review and calibration UI
+- Concepts: props of a client component travel in the HTML, so hiding a value with CSS or state does not keep it secret;
+  `useEffectEvent` gives a key listener the latest state; Cohen's kappa is agreement beyond chance.
+- Trade-off: run names load only after a pick, so a blind review stays blind, but seeing them costs one more request.
+- Q: How do you prove a review is blind? A: search the HTML and every response for the model and judge values, not just the
+  screen; before this task the page carried 600 judge scores that nobody could see.

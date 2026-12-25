@@ -6,9 +6,12 @@ import {
   buildReviewQueue,
   currentItem,
   isBorderline,
-  labelForKey,
+  lastSaved,
+  nextUnlabelled,
   parseLabel,
   parseReviewQuery,
+  reviewHref,
+  shortcutFor,
   toReviewItem,
   type HumanLabelValue,
 } from "./review.ts";
@@ -77,19 +80,22 @@ function many(category: string, count: number, borderline: number): RunResult[] 
   );
 }
 
-test("the queue is stratified by category with borderline results first", () => {
+test("the queue samples borderline results first but does not show them first", () => {
   const results = [...many("math", 12, 2), ...many("geo", 6, 1), ...many("art", 2, 0)];
   const queue = buildReviewQueue(results, 10, "run-1");
   assert.equal(queue.length, 10);
   const counts = new Map<string, number>();
   for (const item of queue) counts.set(item.category ?? "", (counts.get(item.category ?? "") ?? 0) + 1);
   assert.deepEqual(Object.fromEntries(counts), { art: 1, geo: 3, math: 6 });
-  // All 3 borderline results are sampled and lead the queue.
-  assert.deepEqual(
-    queue.slice(0, 3).map((item) => isBorderline(item)),
-    [true, true, true],
+  // All 3 are in the sample, but their place must not tell the reviewer what the judge thought.
+  assert.equal(queue.filter((item) => isBorderline(item)).length, 3);
+  const orders = ["run-1", "run-2", "run-3", "run-4"].map(
+    (seed) =>
+      buildReviewQueue(results, 10, seed)
+        .slice(0, 3)
+        .filter((item) => isBorderline(item)).length,
   );
-  assert.ok(queue.slice(3).every((item) => !isBorderline(item)));
+  assert.ok(orders.some((leading) => leading < 3));
   assert.notEqual(queue[0].category, queue[1].category); // categories interleave
 });
 
@@ -145,7 +151,16 @@ test("current item: the requested one, else the first unlabelled, else none", ()
 test("labels, keyboard shortcuts and query parsing", () => {
   assert.equal(parseLabel("partial"), "partial");
   assert.equal(parseLabel("great"), null);
-  assert.deepEqual(["1", "2", "3", "4", "Enter"].map(labelForKey), ["correct", "partial", "incorrect", null, null]);
+  assert.deepEqual(["1", "2", "3", "4", "Enter", "p", "S", "Tab"].map(shortcutFor), [
+    "correct",
+    "partial",
+    "incorrect",
+    null,
+    "save",
+    "previous",
+    "skip",
+    null,
+  ]);
   assert.deepEqual(parseReviewQuery({ run: "r1", size: "5", result: "x", retest: "1" }), {
     run: "r1",
     size: 5,
@@ -160,4 +175,34 @@ test("labels, keyboard shortcuts and query parsing", () => {
   });
   assert.equal(parseReviewQuery({ size: "0" }).size, 20);
   assert.equal(parseReviewQuery({ size: "9999" }).size, 200);
+});
+
+test("after a label: the next output without one, wrapping to the start, else none", () => {
+  const queue = [result({ id: "a" }), result({ id: "b" }), result({ id: "c" })];
+  const labelled = new Map<string, HumanLabelValue>([["b", "correct"]]);
+  assert.equal(nextUnlabelled(queue, labelled, "a")?.id, "c");
+  assert.equal(nextUnlabelled(queue, labelled, "c")?.id, "a");
+  labelled.set("a", "partial");
+  assert.equal(nextUnlabelled(queue, labelled, "c"), null); // the one being saved does not count
+});
+
+test("the last saved label is the newest one of this queue", () => {
+  const queue = [result({ id: "a" }), result({ id: "b" })];
+  const label = (result_id: string, updated_at: string) => ({ result_id, updated_at, label: "correct" }) as const;
+  assert.equal(lastSaved(queue, []), null);
+  const labels = [
+    label("a", "2026-12-20T10:00:00Z"),
+    label("b", "2026-12-20T09:00:00Z"),
+    label("x", "2026-12-21T09:00:00Z"),
+  ];
+  assert.equal(lastSaved(queue, labels as unknown as Parameters<typeof lastSaved>[1])?.result_id, "a");
+});
+
+test("review links keep the run, size and mode", () => {
+  const query = { run: "r1", size: 5, result: "old", retest: true };
+  assert.deepEqual(parseReviewQuery(Object.fromEntries(new URL(reviewHref(query, "r9"), "http://x").searchParams)), {
+    ...query,
+    result: "r9",
+  });
+  assert.equal(new URL(reviewHref(query), "http://x").searchParams.get("result"), null);
 });

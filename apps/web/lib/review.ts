@@ -16,8 +16,15 @@ export const MAX_SAMPLE_SIZE = 200;
 const PARTIAL_LOW = 1 / 3;
 const PARTIAL_HIGH = 2 / 3;
 
+/** Labels as shown on screen. */
+export const LABEL_TEXT: Record<HumanLabelValue, string> = {
+  correct: "Correct",
+  partial: "Partial",
+  incorrect: "Incorrect",
+};
+
 /**
- * A result worth a human look first: the judge said "partial", needed a repair retry or failed
+ * A result most worth a human look: the judge said "partial", needed a repair retry or failed
  * (low confidence), or the deterministic checks disagree with a confident judge verdict.
  * Results without a judge verdict or checks are never borderline.
  */
@@ -78,7 +85,8 @@ function roundRobin<T>(lists: T[][]): T[] {
 
 /**
  * The review queue: a sample of `size` results stratified by category (each category keeps its
- * share), with borderline results preferred inside each category and placed first in the queue.
+ * share), with borderline results preferred inside each category. The queue is then shuffled inside each
+ * category: a borderline result in a known place would tell the reviewer what the judge thought of it.
  * Only results with an output can be reviewed. Seeded, so the same run gives the same queue on
  * every render, and labelling does not reshuffle it.
  */
@@ -110,11 +118,11 @@ export function buildReviewQueue(results: readonly RunResult[], size: number, se
     ranked.map((group) => group.length),
     size,
   );
-  const picked = ranked.map((group, index) => group.slice(0, quotas[index]));
-  return [
-    ...roundRobin(picked.map((group) => group.filter((result) => isBorderline(result)))),
-    ...roundRobin(picked.map((group) => group.filter((result) => !isBorderline(result)))),
-  ];
+  return roundRobin(
+    ranked.map((group, index) =>
+      seededShuffle(group.slice(0, quotas[index]), hashString(`${seed}:${categories[index]}:order`)),
+    ),
+  );
 }
 
 /** What the reviewer sees: no judge score, criteria or check results, so the label is independent. */
@@ -153,14 +161,38 @@ export function currentItem(
   return queue.find((result) => !labelled.has(result.id)) ?? null;
 }
 
+/** The next item without a label after `currentId`, going round once; null when no other is left. */
+export function nextUnlabelled(
+  queue: readonly RunResult[],
+  labelled: ReadonlyMap<string, HumanLabelValue>,
+  currentId: string,
+): RunResult | null {
+  const position = queue.findIndex((result) => result.id === currentId);
+  const rest = [...queue.slice(position + 1), ...queue.slice(0, Math.max(0, position))];
+  return rest.find((result) => !labelled.has(result.id)) ?? null;
+}
+
+/** The label saved last for a result of the queue, so a slip can be corrected. */
+export function lastSaved(queue: readonly RunResult[], labels: readonly HumanLabel[]): HumanLabel | null {
+  const inQueue = new Set(queue.map((result) => result.id));
+  return labels
+    .filter((label) => inQueue.has(label.result_id))
+    .reduce<HumanLabel | null>(
+      (last, label) => (last && Date.parse(last.updated_at) >= Date.parse(label.updated_at) ? last : label),
+      null,
+    );
+}
+
 export function parseLabel(value: string): HumanLabelValue | null {
   return (LABELS as readonly string[]).includes(value) ? (value as HumanLabelValue) : null;
 }
 
-/** Keyboard shortcut → label: 1 correct, 2 partial, 3 incorrect. */
-export function labelForKey(key: string): HumanLabelValue | null {
-  const index = ["1", "2", "3"].indexOf(key);
-  return index === -1 ? null : LABELS[index];
+/** Keyboard shortcuts of the review: 1 correct, 2 partial, 3 incorrect, Enter saves, P goes back, S skips. */
+export function shortcutFor(key: string): HumanLabelValue | "save" | "previous" | "skip" | null {
+  if (key === "Enter") return "save";
+  if (key === "p" || key === "P") return "previous";
+  if (key === "s" || key === "S") return "skip";
+  return /^[1-3]$/.test(key) ? LABELS[Number(key) - 1] : null;
 }
 
 type QueryValue = string | string[] | undefined;
@@ -188,4 +220,12 @@ export function parseReviewQuery(query: Record<string, QueryValue>): ReviewQuery
     result: first(query.result) || null,
     retest: first(query.retest) === "1",
   };
+}
+
+/** URL of a review queue, optionally at one of its results. */
+export function reviewHref(query: Omit<ReviewQuery, "result">, result?: string | null): string {
+  const params = new URLSearchParams({ run: query.run ?? "", size: String(query.size) });
+  if (query.retest) params.set("retest", "1");
+  if (result) params.set("result", result);
+  return `/review?${params}`;
 }

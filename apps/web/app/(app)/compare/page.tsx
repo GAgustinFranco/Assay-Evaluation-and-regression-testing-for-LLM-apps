@@ -1,38 +1,42 @@
+import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 
+import { expectData } from "@/lib/api/data.ts";
 import { apiErrorMessage } from "@/lib/api/errors.ts";
 import { getServerApiClient } from "@/lib/auth/server.ts";
 import {
   abOrder,
+  compareHref,
   filterPairs,
+  groupAnswers,
   pairCases,
   pairCategories,
   parseCompareQuery,
   pickFromChoice,
+  sharedRepetitions,
   tallyPreferences,
-  type Side,
+  type Answer,
 } from "@/lib/compare.ts";
+import { formatCount, runLabel } from "@/lib/format.ts";
 import { getProjectContext } from "@/lib/projects-server.ts";
-import type { Run, RunResult } from "@/lib/runs.ts";
+import { paginate } from "@/lib/results.ts";
 
+import { EmptyState } from "../../_components/empty-state.tsx";
 import { PageHeader } from "../../_components/page-header.tsx";
 import { NoProject } from "../no-project.tsx";
-import { recordPreference } from "./actions.ts";
-import { CasePair, type OutputView, type SideView } from "./case-pair.tsx";
+import { RunSelect } from "../run-select.tsx";
+import { Pagination } from "../runs/pagination.tsx";
+import { FormPending, LinkPending } from "../runs/pending.tsx";
+import { recordPreference, revealCase } from "./actions.ts";
+import { CasePair } from "./case-pair.tsx";
+import { COMPARE_DESCRIPTION } from "./copy.ts";
+import { RefreshCases } from "./refresh-cases.tsx";
+import { Differences, TallyText } from "./totals.tsx";
 
-function runLabel(run: Run): string {
-  return `${run.id.slice(0, 8)} · ${run.model} · ${run.status}`;
-}
+const CASES_PER_PAGE = 10;
 
-function outputs(results: RunResult[]): OutputView[] {
-  return results.map((result) => ({
-    repetition: result.repetition,
-    output: result.output,
-    error: result.error,
-    failedChecks: result.checks.filter((check) => !check.passed).map((check) => check.name),
-    judgeScore: result.judge_score,
-  }));
-}
+export const metadata: Metadata = { title: "Compare · Assay" };
 
 export default async function ComparePage({ searchParams }: PageProps<"/compare">) {
   const [query, { current }] = await Promise.all([searchParams, getProjectContext()]);
@@ -46,183 +50,238 @@ export default async function ComparePage({ searchParams }: PageProps<"/compare"
   }
   const params = parseCompareQuery(query);
   const client = await getServerApiClient();
-  const { data: runs = [] } = await client.GET("/projects/{project_id}/runs", {
-    params: { path: { project_id: current.id } },
-  });
-
-  const picker = (
-    <form className="inline-form card" method="get">
-      <label>
-        Baseline{" "}
-        <select name="baseline" defaultValue={params.baseline ?? ""} required>
-          <option value="">Choose a run</option>
-          {runs.map((run) => (
-            <option key={run.id} value={run.id}>
-              {runLabel(run)}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Candidate{" "}
-        <select name="candidate" defaultValue={params.candidate ?? ""} required>
-          <option value="">Choose a run</option>
-          {runs.map((run) => (
-            <option key={run.id} value={run.id}>
-              {runLabel(run)}
-            </option>
-          ))}
-        </select>
-      </label>
-      <button type="submit" className="button">
-        Compare
-      </button>
-    </form>
+  const runs = expectData(
+    await client.GET("/projects/{project_id}/runs", { params: { path: { project_id: current.id } } }),
   );
+  const options = runs.map((run) => ({ id: run.id, label: runLabel(run) }));
 
   const header = (
     <>
-      <PageHeader
-        title="Compare"
-        description="Two runs of the same dataset version, side by side. Outputs are shown blind as A and B in a random order per case; reveal the runs only after you pick."
-      />
-      {picker}
+      <PageHeader title="Compare" description={COMPARE_DESCRIPTION} />
+      {runs.length > 1 && (
+        <Form key={`${params.baseline}-${params.candidate}`} className="picker" action="/compare">
+          <RunSelect label="Baseline" name="baseline" value={params.baseline} options={options} />
+          <RunSelect label="Candidate" name="candidate" value={params.candidate} options={options} />
+          <button type="submit" className={params.baseline && params.candidate ? "button button-outline" : "button"}>
+            Compare
+            <FormPending />
+          </button>
+        </Form>
+      )}
     </>
   );
-  if (!params.baseline || !params.candidate) return header;
-
-  const baselineId = params.baseline;
-  const candidateId = params.candidate;
-  const pairPath = { project_id: current.id, run_id: candidateId, baseline_id: baselineId };
-  const [baselineRes, candidateRes, metricsRes, preferencesRes] = await Promise.all([
-    client.GET("/projects/{project_id}/runs/{run_id}/results", {
-      params: { path: { project_id: current.id, run_id: baselineId } },
-    }),
-    client.GET("/projects/{project_id}/runs/{run_id}/results", {
-      params: { path: { project_id: current.id, run_id: candidateId } },
-    }),
-    client.GET("/projects/{project_id}/runs/{run_id}/compare/{baseline_id}", { params: { path: pairPath } }),
-    client.GET("/projects/{project_id}/runs/{run_id}/compare/{baseline_id}/preferences", {
-      params: { path: pairPath },
-    }),
-  ]);
-  // The preferences endpoint checks the pair (same project, same dataset version, not the same run).
-  if (!preferencesRes.data) {
+  if (runs.length < 2) {
     return (
       <>
         {header}
-        <p role="alert" className="form-error">
-          {apiErrorMessage(preferencesRes.response.status, preferencesRes.error)}
-        </p>
+        <EmptyState
+          title="A comparison needs two runs"
+          action={
+            <Link href="/runs" className="button">
+              Go to runs
+            </Link>
+          }
+        >
+          {runs.length === 0 ? "This project has none yet." : "This project has one."} Run the same dataset version with
+          another prompt or model, then compare them here.
+        </EmptyState>
+      </>
+    );
+  }
+  if (!params.baseline || !params.candidate) {
+    return (
+      <>
+        {header}
+        <EmptyState title="Choose two runs">
+          The baseline is the run you trust today. The candidate is the one that might replace it.
+        </EmptyState>
       </>
     );
   }
 
-  const preferences = preferencesRes.data;
+  const baselineId = params.baseline;
+  const candidateId = params.candidate;
+  const pairPath = { project_id: current.id, run_id: candidateId, baseline_id: baselineId };
+  const resultsOf = (runId: string) =>
+    client.GET("/projects/{project_id}/runs/{run_id}/results", {
+      params: { path: { project_id: current.id, run_id: runId } },
+    });
+  const [preferencesRes, baselineRes, candidateRes, metricsRes] = await Promise.all([
+    client.GET("/projects/{project_id}/runs/{run_id}/compare/{baseline_id}/preferences", {
+      params: { path: pairPath },
+    }),
+    resultsOf(baselineId),
+    resultsOf(candidateId),
+    params.totals
+      ? client.GET("/projects/{project_id}/runs/{run_id}/compare/{baseline_id}", { params: { path: pairPath } })
+      : null,
+  ]);
+  // The preferences endpoint checks the pair (same project, same dataset version, not the same run).
+  if (!preferencesRes.data && preferencesRes.response.status < 500) {
+    return (
+      <>
+        {header}
+        <div className="callout callout-error" role="alert">
+          <strong>These runs can’t be compared:</strong>{" "}
+          {apiErrorMessage(preferencesRes.response.status, preferencesRes.error)}
+        </div>
+      </>
+    );
+  }
+
+  const preferences = expectData(preferencesRes);
   const choices = new Map(preferences.map((preference) => [preference.case_id, preference.choice]));
-  const pairs = pairCases(baselineRes.data ?? [], candidateRes.data ?? []);
+  const pairs = pairCases(expectData(baselineRes), expectData(candidateRes));
+  if (pairs.length === 0) {
+    return (
+      <>
+        {header}
+        <EmptyState title="No cases to compare yet">
+          These runs have no results for the same cases. If one is still running, come back when it has stored some.
+        </EmptyState>
+      </>
+    );
+  }
+
   const shown = filterPairs(pairs, params, new Set(choices.keys()));
-  const tally = tallyPreferences(preferences);
-  const runById = new Map(runs.map((run) => [run.id, run]));
-  const identity = (side: Side) => {
-    const run = runById.get(side === "baseline" ? baselineId : candidateId);
-    return `${side} · run ${run ? runLabel(run) : "?"}`;
-  };
+  // Rated cases leave the unrated list, so its first page is always the next one to work on.
+  const page = paginate(shown, params.unratedOnly ? undefined : query.page, CASES_PER_PAGE);
+  const rated = pairs.filter((pair) => choices.has(pair.caseId)).length;
+  const filtered = params.category !== null || params.failedOnly || params.unratedOnly;
+  const pair = { baseline: baselineId, candidate: candidateId, totals: params.totals };
+  const categories = pairCategories(pairs);
 
   return (
     <>
       {header}
-      <section className="card">
-        <h2>Cases</h2>
-        {/* GET filters keep the run pair in hidden fields, so a filtered view is a shareable URL. */}
-        <form className="inline-form" method="get">
-          <input type="hidden" name="baseline" value={baselineId} />
-          <input type="hidden" name="candidate" value={candidateId} />
-          <label>
-            Category{" "}
-            <select name="category" defaultValue={params.category ?? ""}>
-              <option value="">All</option>
-              {pairCategories(pairs).map((category) => (
-                <option key={category} value={category}>
-                  {category}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <input type="checkbox" name="failed" value="1" defaultChecked={params.failedOnly} /> Failed cases only
-          </label>
-          <label>
-            <input type="checkbox" name="unrated" value="1" defaultChecked={params.unratedOnly} /> Unrated only
-          </label>
-          <button type="submit" className="button">
-            Filter
-          </button>
-          <span className="muted small">
-            {shown.length} of {pairs.length} cases · {preferences.length} rated
-          </span>
-        </form>
-        {pairs.length === 0 && <p className="muted">These runs have no results for the same cases yet.</p>}
+      <section className="section" aria-labelledby="totals-title">
+        <div className="section-head-row totals-head">
+          <h2 id="totals-title">Totals</h2>
+          <Link
+            href={compareHref({ ...params, totals: !params.totals, page: page.page })}
+            scroll={false}
+            className="button button-outline"
+          >
+            {params.totals ? "Hide totals" : "Show totals"}
+            <LinkPending />
+          </Link>
+        </div>
+        {metricsRes ? (
+          <>
+            <TallyText tally={tallyPreferences(preferences)} />
+            {expectData(metricsRes).metrics.length === 0 ? (
+              <EmptyState title="No metrics to compare">
+                Metrics appear when both runs have scored the same cases.
+              </EmptyState>
+            ) : (
+              <Differences metrics={expectData(metricsRes).metrics} confidence={expectData(metricsRes).confidence} />
+            )}
+          </>
+        ) : (
+          <p className="muted small">
+            {rated < pairs.length
+              ? "Hidden, because knowing which run is ahead can sway the picks you have left."
+              : "You have rated every case."}
+          </p>
+        )}
       </section>
 
-      {shown.map((pair) => {
-        const order = abOrder(baselineId, candidateId, pair.caseId);
-        const sides = order.map((side, index) => ({
-          label: index === 0 ? "A" : "B",
-          identity: identity(side),
-          outputs: outputs(side === "baseline" ? pair.baseline : pair.candidate),
-        })) as [SideView, SideView];
-        const choice = choices.get(pair.caseId);
-        return (
-          <CasePair
-            key={pair.caseId}
-            caseKey={pair.caseKey}
-            category={pair.category}
-            input={pair.input}
-            sides={sides}
-            currentPick={choice ? pickFromChoice(choice, order) : null}
-            action={recordPreference.bind(null, current.id, baselineId, candidateId, pair.caseId)}
-          />
-        );
-      })}
+      <section className="section" id="cases" aria-labelledby="cases-title">
+        <div className="section-head">
+          <h2 id="cases-title" tabIndex={-1}>
+            Cases
+          </h2>
+          <p className="muted small">
+            {formatCount(rated)} of {formatCount(pairs.length)} rated. Which run is A changes from case to case, and
+            equal answers are shown once.
+          </p>
+        </div>
+        {/* A GET form: filters live in the URL, so a filtered view can be shared or reloaded. */}
+        <Form
+          key={`${params.category}-${params.failedOnly}-${params.unratedOnly}`}
+          action="/compare"
+          scroll={false}
+          className="inline-form"
+        >
+          <input type="hidden" name="baseline" value={baselineId} />
+          <input type="hidden" name="candidate" value={candidateId} />
+          {params.totals && <input type="hidden" name="totals" value="1" />}
+          {categories.length > 1 && (
+            <label>
+              Category
+              <select name="category" defaultValue={params.category ?? ""}>
+                <option value="">All</option>
+                {categories.map((category) => (
+                  <option key={category} value={category}>
+                    {category}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label className="check-label">
+            <input type="checkbox" name="failed" value="1" defaultChecked={params.failedOnly} />
+            Failed in either run
+          </label>
+          <label className="check-label">
+            <input type="checkbox" name="unrated" value="1" defaultChecked={params.unratedOnly} />
+            Unrated
+          </label>
+          <button type="submit" className="button button-outline">
+            Apply
+            <FormPending />
+          </button>
+          {filtered && (
+            <Link href={compareHref(pair)} scroll={false} className="small">
+              Clear filters
+            </Link>
+          )}
+        </Form>
 
-      <details className="card">
-        <summary>Reveal totals (un-blinds the comparison)</summary>
-        <p>
-          Preferred baseline <strong>{tally.baseline}</strong> · candidate <strong>{tally.candidate}</strong> · tie{" "}
-          <strong>{tally.tie}</strong>
-        </p>
-        {metricsRes.data && metricsRes.data.metrics.length > 0 && (
-          <table className="table small">
-            <thead>
-              <tr>
-                <th>Metric</th>
-                <th>Baseline</th>
-                <th>Candidate</th>
-                <th>Difference</th>
-                <th>{Math.round(metricsRes.data.confidence * 100)}% CI</th>
-              </tr>
-            </thead>
-            <tbody>
-              {metricsRes.data.metrics.map((metric) => (
-                <tr key={metric.name}>
-                  <td>{metric.name}</td>
-                  <td>{metric.baseline_mean.toFixed(3)}</td>
-                  <td>{metric.candidate_mean.toFixed(3)}</td>
-                  <td className={metric.significant ? undefined : "muted"}>{metric.difference.toFixed(3)}</td>
-                  <td>
-                    [{metric.ci_low.toFixed(3)}, {metric.ci_high.toFixed(3)}]
-                    {!metric.significant && <span className="muted"> · not significant</span>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        {shown.length === 0 && (
+          <EmptyState
+            title={params.unratedOnly && rated > 0 ? "Nothing left to rate here" : "No cases match these filters"}
+          >
+            {params.unratedOnly && rated === pairs.length
+              ? "You have rated every case. Show the totals to see which run you preferred."
+              : "Clear the filters to see the other cases."}
+          </EmptyState>
         )}
-        <p className="small">
-          <Link href={`/runs/${baselineId}`}>Baseline run</Link> · <Link href={`/runs/${candidateId}`}>Candidate run</Link>
-        </p>
-      </details>
+        <div className="pair-list">
+          {page.items.map((item) => {
+            const order = abOrder(baselineId, candidateId, item.caseId);
+            const count = sharedRepetitions(item);
+            const choice = choices.get(item.caseId);
+            const ids = [current.id, baselineId, candidateId, item.caseId] as const;
+            return (
+              <CasePair
+                key={item.caseId}
+                caseKey={item.caseKey}
+                category={item.category}
+                question={item.input}
+                expected={item.candidate[0]?.expected_answer ?? ""}
+                sides={order.map((side) => groupAnswers(item[side], count)) as [Answer[], Answer[]]}
+                repetitions={count}
+                currentPick={choice ? pickFromChoice(choice, order) : null}
+                pick={recordPreference.bind(null, ...ids, !params.unratedOnly)}
+                reveal={revealCase.bind(null, ...ids)}
+              />
+            );
+          })}
+        </div>
+        {params.unratedOnly ? (
+          page.total > 0 && (
+            <div className="pagination">
+              <span className="muted small">
+                {formatCount(page.items.length)} of {formatCount(page.total)} unrated cases
+              </span>
+              <RefreshCases label={page.pages > 1 ? "Load the next ones" : "Update the list"} focusId="cases-title" />
+            </div>
+          )
+        ) : (
+          <Pagination page={page} unit="cases" href={(to) => `${compareHref({ ...params, page: to })}#cases`} />
+        )}
+      </section>
     </>
   );
 }
