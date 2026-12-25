@@ -86,5 +86,8 @@ export function blindRunLabel(run: RunName): string {
 /** A signed change in a metric: "+0.12", "−340 ms". */
 export function formatDifference(name: string, value: number): string {
   const text = formatMeasure(name, Math.abs(value));
-  return value === 0 ? text : `${value > 0 ? "+" : "−"}${text}`;
+  if (value === 0) return text;
+  // Too small to print: closer to 0 than a limit, so "<+$0.00001" or ">−$0.00001".
+  if (text.startsWith("<")) return value > 0 ? `<+${text.slice(1)}` : `>−${text.slice(1)}`;
+  return `${value > 0 ? "+" : "−"}${text}`;
 }

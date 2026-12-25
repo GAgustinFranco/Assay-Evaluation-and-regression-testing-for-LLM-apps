@@ -25,8 +25,8 @@ export function RunSelect({
   );
 }
 
-/** Same size as a form with `fields` of the above and a button. */
-export function PickerSkeleton({ fields }: { fields: string[] }) {
+/** Same size as a form with `fields` of the above, a number field if it has one, and a button. */
+export function PickerSkeleton({ fields, numberField }: { fields: string[]; numberField?: string }) {
   return (
     <div className="picker" aria-hidden="true">
       {fields.map((field) => (
@@ -35,6 +35,12 @@ export function PickerSkeleton({ fields }: { fields: string[] }) {
           <span className="skeleton picker-skeleton" />
         </span>
       ))}
+      {numberField && (
+        <span className="picker-field picker-number">
+          {numberField}
+          <span className="skeleton picker-skeleton" />
+        </span>
+      )}
       <span className="skeleton skeleton-button" />
     </div>
   );

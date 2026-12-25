@@ -269,7 +269,7 @@ T31 tokens, keep `lib/` logic and tests intact, verify in the browser (light + d
   public case-study page.
   - Done when: playground streaming output, token/cost info and controls are polished; the case-study page
     reads as a portfolio showcase (hero, findings, charts) and works on mobile.
-- [ ] **T37 [opt] UI audit and hardening** (`feat/t37-ui-audit`) — Final review pass over all pages.
+- [x] **T37 [opt] UI audit and hardening** (`feat/t37-ui-audit`) — Final review pass over all pages.
   - Done when: `web-design-guidelines` audit findings are fixed or justified; `break-ui` worst-case data checked on
     key tables; no layout shift on load; accessibility basics (labels, focus, contrast, headings) verified;
     screenshots of every page in light and dark mode reviewed; lint, typecheck and web tests pass.

@@ -1,7 +1,7 @@
 "use client";
-// Next.js error boundary for this section. `reset` renders it again, which fetches the data again on the server.
+// Next.js error boundary for this section. `retry` asks the server for the data again; `reset` would only redraw the same error.
 import { SectionError } from "../section-error.tsx";
 
-export default function PlaygroundError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
-  return <SectionError what="The playground" digest={error.digest} reset={reset} />;
+export default function PlaygroundError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
+  return <SectionError what="The playground" digest={error.digest} retry={retry} />;
 }

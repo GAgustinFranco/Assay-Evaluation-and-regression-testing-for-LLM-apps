@@ -43,7 +43,7 @@ export default async function ComparePage({ searchParams }: PageProps<"/compare"
   if (!current) {
     return (
       <>
-        <PageHeader title="Compare" />
+        <PageHeader title="Compare" description={COMPARE_DESCRIPTION} />
         <NoProject />
       </>
     );

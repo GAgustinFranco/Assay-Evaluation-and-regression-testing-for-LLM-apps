@@ -95,7 +95,8 @@ export function Differences({ metrics, confidence }: { metrics: Metric[]; confid
                 <td role="cell" className="num difference-interval">
                   <strong>{formatDifference(metric.name, metric.difference)}</strong>{" "}
                   <span className="muted small">
-                    {formatDifference(metric.name, metric.ci_low)} to {formatDifference(metric.name, metric.ci_high)}
+                    <span className="nowrap">{formatDifference(metric.name, metric.ci_low)} to</span>{" "}
+                    <span className="nowrap">{formatDifference(metric.name, metric.ci_high)}</span>
                   </span>
                 </td>
                 <td role="cell" className={metric.significant ? undefined : "muted"}>

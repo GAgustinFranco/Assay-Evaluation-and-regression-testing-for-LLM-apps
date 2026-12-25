@@ -33,6 +33,7 @@ test("formats percent and kappa, with a dash when undefined", () => {
   assert.equal(formatPercent(2 / 3), "66.7%");
   assert.equal(formatPercent(null), "—");
   assert.equal(formatKappa(22 / 37), "0.59");
+  assert.equal(formatKappa(-0.12), "−0.12");
   assert.equal(formatKappa(undefined), "—");
 });
 

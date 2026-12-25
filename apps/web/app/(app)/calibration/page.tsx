@@ -37,7 +37,7 @@ export default async function CalibrationPage({ searchParams }: PageProps<"/cali
   if (!current) {
     return (
       <>
-        <PageHeader title="Calibration" />
+        <PageHeader title="Calibration" description={CALIBRATION_DESCRIPTION} />
         <NoProject />
       </>
     );
@@ -160,6 +160,7 @@ export default async function CalibrationPage({ searchParams }: PageProps<"/cali
               Outputs
               <input
                 type="number"
+                inputMode="numeric"
                 name="size"
                 autoComplete="off"
                 min={1}

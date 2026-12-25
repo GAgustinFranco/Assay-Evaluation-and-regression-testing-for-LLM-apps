@@ -87,7 +87,9 @@ export function Measurements({ bars, confidence }: { bars: MetricBar[]; confiden
                 )}
               </td>
               <td role="cell" className="num measurement-interval">
-                {formatMeasure(bar.name, bar.ciLow)} – {formatMeasure(bar.name, bar.ciHigh)}
+                {/* If both ends do not fit on one line, it breaks after the dash and never inside a number. */}
+                <span className="nowrap">{formatMeasure(bar.name, bar.ciLow)} –</span>{" "}
+                <span className="nowrap">{formatMeasure(bar.name, bar.ciHigh)}</span>
               </td>
               <td role="cell" className="num measurement-cases">
                 {formatCount(bar.nCases)}
