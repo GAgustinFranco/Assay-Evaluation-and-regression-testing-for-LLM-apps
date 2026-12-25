@@ -25,7 +25,7 @@ export default function RunLoading() {
       >
         <span className="skeleton skeleton-badge" />
       </PageHeader>
-      <div className="spec" aria-hidden="true">
+      <div className="spec spec-skeleton" aria-hidden="true">
         {Array.from({ length: 8 }, (_, index) => (
           <div key={index}>
             <span className="skeleton skeleton-line" style={{ width: "60%" }} />

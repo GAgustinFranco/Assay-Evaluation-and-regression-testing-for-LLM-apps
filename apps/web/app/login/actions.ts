@@ -10,13 +10,15 @@ import { ACCESS_COOKIE, REFRESH_COOKIE, safeNextPath, sessionCookies } from "@/l
 
 export interface LoginState {
   error: string | null;
+  /** What was typed, to fill the form again after an error. The password is never sent back. */
+  email: string;
 }
 
 export async function login(_previous: LoginState, formData: FormData): Promise<LoginState> {
   const email = String(formData.get("email") ?? "");
   const password = String(formData.get("password") ?? "");
   const result = await loginWithPassword(createApiClient(), email, password);
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return { error: result.error, email };
 
   const store = await cookies();
   for (const cookie of sessionCookies(result.tokens, Date.now())) {
