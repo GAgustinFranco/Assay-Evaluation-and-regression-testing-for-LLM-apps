@@ -2,6 +2,7 @@
 import Link from "next/link";
 
 import { formatDuration } from "@/lib/format.ts";
+import { runSpan } from "@/lib/results.ts";
 import type { Run } from "@/lib/runs.ts";
 
 import { RunProgress, StatusBadge } from "./run-status.tsx";
@@ -14,6 +15,13 @@ const CREATED = new Intl.DateTimeFormat("en", {
   minute: "2-digit",
   hourCycle: "h23",
 });
+const CREATED_EARLIER_YEAR = new Intl.DateTimeFormat("en", { year: "numeric", month: "short", day: "numeric" });
+
+/** The time matters for recent runs, the year for old ones; showing both would not fit the column. */
+function formatCreated(value: string): string {
+  const date = new Date(value);
+  return (date.getFullYear() === new Date().getFullYear() ? CREATED : CREATED_EARLIER_YEAR).format(date);
+}
 
 const NONE = <span className="muted">—</span>;
 
@@ -51,14 +59,20 @@ export function RunsTable({ runs, label }: { runs: Run[]; label: string }) {
             </td>
             <td role="cell" className="run-name-cell" translate="no">
               {/* The link's ::after covers the whole row, so any part of it opens the run. */}
-              <Link href={`/runs/${run.id}`} className="run-link" title={run.model}>
+              <Link href={`/runs/${run.id}`} className="row-link run-link" title={run.model}>
                 {run.model}
               </Link>
               <span className="run-meta">
                 <span className="mono">{run.id.slice(0, 8)}</span>
-                <span className="truncate">{run.provider}</span>
+                <span className="truncate" title={run.provider}>
+                  {run.provider}
+                </span>
                 {run.target === "rag" && <span>RAG</span>}
-                {run.git_ref && <span className="mono truncate">{run.git_ref}</span>}
+                {run.git_ref && (
+                  <span className="mono truncate" title={run.git_ref}>
+                    {run.git_ref}
+                  </span>
+                )}
               </span>
             </td>
             <td role="cell" className="run-results-cell">
@@ -74,10 +88,10 @@ export function RunsTable({ runs, label }: { runs: Run[]; label: string }) {
               )}
             </td>
             <td role="cell" className="num nowrap run-extra">
-              {formatDuration(run.started_at, run.finished_at) ?? NONE}
+              {formatDuration(...runSpan(run)) ?? NONE}
             </td>
             <td role="cell" className="num nowrap muted run-created-cell">
-              <time dateTime={run.created_at}>{CREATED.format(new Date(run.created_at))}</time>
+              <time dateTime={run.created_at}>{formatCreated(run.created_at)}</time>
             </td>
           </tr>
         ))}

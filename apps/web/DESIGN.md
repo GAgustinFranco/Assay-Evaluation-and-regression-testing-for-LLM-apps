@@ -117,6 +117,19 @@ Measured contrast (WCAG 2 ratio, light / dark). T31 only estimated these; two va
 - Switching project on a detail page goes to that section's list, since the item belongs to the old project.
 - On small screens the login form comes before the measurements. The password can be shown.
 
+## What T33b changed in runs
+
+- Results are grouped by case, weakest first, because the question on a run page is "which cases went wrong?". One
+  small bar per repetition shows whether a case is always bad or only sometimes. 25 cases per page.
+- Scores that are not intervals use ink (`--score-mark` on `--score-track`: 11.79 light, 10.40 dark), so gold still
+  means only "95% interval". For the same reason a selected category is grey, not gold.
+- A score of zero is a thin line and a missing score is an outline: they are different facts.
+- Category means are dots against the run's mean, on the same 0 to 1 scale as the metrics. They have no interval, so
+  the text says that small categories vary a lot. They appear when the run ends, so a live page does not grow above
+  the results being read.
+- The streak gold in dark mode is lighter than the `dataviz` lightness band. Kept: it is the brand color, it has 7.67
+  contrast, and every interval is also printed as numbers.
+
 ## Review against generic "AI app" defaults
 
 - First draft kept the old indigo accent (`#3B5BDB`) on grey: that is the stock SaaS dashboard. Replaced
