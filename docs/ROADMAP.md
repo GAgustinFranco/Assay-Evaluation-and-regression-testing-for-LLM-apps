@@ -257,7 +257,7 @@ T31 tokens, keep `lib/` logic and tests intact, verify in the browser (light + d
   - Done when: status, progress, quality, CIs, latency and cost read at a glance; results are grouped by case and
     paginated; empty, loading and error states designed; checked in the browser in light and dark, at mobile, tablet
     and desktop width, with real and worst-case data.
-- [ ] **T34 [opt] Datasets and prompts UI** (`feat/t34-ui-datasets-prompts`) — Lists, detail pages, version diff,
+- [x] **T34 [opt] Datasets and prompts UI** (`feat/t34-ui-datasets-prompts`) — Lists, detail pages, version diff,
   CSV import and trace-sampling forms.
   - Done when: lists, forms and version diff follow the patterns; forms have inline errors and pending states;
     long content (questions, prompts) truncates or wraps cleanly; empty states guide the next action.

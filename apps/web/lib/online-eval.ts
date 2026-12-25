@@ -2,6 +2,7 @@
 // Pure parsing/formatting plus one API call; the client is passed in so tests can fake it.
 import type { ApiClient, Schemas } from "./api/client.ts";
 import { apiErrorMessage } from "./api/errors.ts";
+import { formatCount } from "./format.ts";
 
 export type SampleRequest = Schemas["TraceSampleRequest"];
 export type SampleOut = Schemas["TraceSampleOut"];
@@ -16,7 +17,7 @@ export function isCandidateReference(category: string): boolean {
   return category === PRODUCTION_CATEGORY;
 }
 
-type Parsed = { ok: true; body: SampleRequest } | { ok: false; error: string };
+type Parsed = { ok: true; body: SampleRequest } | { ok: false; field: string; error: string };
 
 function field(formData: FormData, name: string): string {
   const value = formData.get(name);
@@ -42,23 +43,23 @@ export function utcDay(value: string): number | null {
  */
 export function parseSampleForm(formData: FormData): Parsed {
   const collectionId = field(formData, "collection_id");
-  if (collectionId === "") return { ok: false, error: "Choose a RAG collection." };
+  if (collectionId === "") return { ok: false, field: "collection_id", error: "Choose a RAG collection." };
   const size = integer(field(formData, "size"), 20);
   if (size === null || size < 1 || size > MAX_SAMPLE_SIZE) {
-    return { ok: false, error: `Size must be a whole number between 1 and ${MAX_SAMPLE_SIZE}.` };
+    return { ok: false, field: "size", error: `Size must be a whole number between 1 and ${MAX_SAMPLE_SIZE}.` };
   }
   const seed = integer(field(formData, "seed"), 0);
-  if (seed === null) return { ok: false, error: "Seed must be a whole number." };
+  if (seed === null) return { ok: false, field: "seed", error: "Seed must be a whole number." };
 
   const [sinceText, untilText] = [field(formData, "since"), field(formData, "until")];
   const since = sinceText === "" ? null : utcDay(sinceText);
   const untilDay = untilText === "" ? null : utcDay(untilText);
-  if ((sinceText !== "" && since === null) || (untilText !== "" && untilDay === null)) {
-    return { ok: false, error: "Dates must be valid (YYYY-MM-DD)." };
-  }
+  const badDate = "Enter a valid date (YYYY-MM-DD).";
+  if (sinceText !== "" && since === null) return { ok: false, field: "since", error: badDate };
+  if (untilText !== "" && untilDay === null) return { ok: false, field: "until", error: badDate };
   const until = untilDay === null ? null : untilDay + DAY_MS;
   if (since !== null && until !== null && since >= until) {
-    return { ok: false, error: "The start date must not be after the end date." };
+    return { ok: false, field: "until", error: "The end date must not be before the start date." };
   }
 
   const grounded = field(formData, "grounded");
@@ -90,16 +91,21 @@ export async function sampleTraces(
   return data ? { ok: true, result: data } : { ok: false, error: apiErrorMessage(response.status, error) };
 }
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+export const plural = (count: number, word: string) => `${formatCount(count)} ${word}${count === 1 ? "" : "s"}`;
 
 /** One sentence: what the sample found (dry run) or created (only a real run returns a version). */
 export function sampleSummary(result: SampleOut): string {
   const found = `${plural(result.cases.length, "new case")} from ${plural(result.eligible, "eligible trace")}`;
-  const skipped =
-    `skipped ${result.skipped_existing} already in the dataset, ` +
-    `${result.skipped_duplicates} repeated, ${result.skipped_blank} blank`;
+  const reasons = [
+    [result.skipped_existing, "already in the dataset"],
+    [result.skipped_duplicates, "repeated"],
+    [result.skipped_blank, "blank"],
+  ] as const;
+  const listed = reasons.filter(([count]) => count > 0).map(([count, reason]) => `${formatCount(count)} ${reason}`);
+  const skipped = listed.length > 0 ? `Skipped ${listed.join(", ")}.` : "";
+  const sentences = (...parts: string[]) => parts.filter(Boolean).join(" ");
   if (result.eligible === 0) return "No stored traces match these filters.";
-  if (result.version) return `Created version ${result.version.version}: ${found} (${skipped}).`;
-  if (result.cases.length === 0) return `Nothing new to add: ${skipped}.`;
-  return `Preview: ${found} (${skipped}). Nothing is saved until you create the version.`;
+  if (result.version) return sentences(`Created version ${result.version.version}: ${found}.`, skipped);
+  if (result.cases.length === 0) return sentences("Nothing new to add.", skipped);
+  return sentences(`Preview: ${found}.`, skipped, "Nothing is saved until you create the version.");
 }

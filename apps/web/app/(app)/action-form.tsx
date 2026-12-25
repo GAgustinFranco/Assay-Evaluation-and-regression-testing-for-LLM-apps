@@ -1,14 +1,18 @@
 "use client";
-// One form component for every server action that returns a FormState: shows pending, errors
-// (including CSV row errors) and success messages.
+// One form component for every server action that returns a FormState: shows pending, errors and success messages.
+// Inputs written as <Field> get their errors next to them.
 
-import { startTransition, useActionState, useEffect, useRef, type ReactNode } from "react";
+import { startTransition, useActionState, useEffect, type ReactNode } from "react";
 
 import { INITIAL_FORM_STATE, type FormState } from "@/lib/forms.ts";
+
+import { FieldErrorsProvider, useFieldErrors } from "./field.tsx";
 
 interface ActionFormProps {
   action: (previous: FormState, formData: FormData) => Promise<FormState>;
   submitLabel: string;
+  /** The button while the action runs, e.g. "Creating…". */
+  pendingLabel?: string;
   /** Ask before submitting, for actions that can't be undone. */
   confirmText?: string;
   /** Clear the inputs after a successful submit (create forms); edit forms keep their values. */
@@ -16,18 +20,30 @@ interface ActionFormProps {
   children: ReactNode;
 }
 
-export function ActionForm({ action, submitLabel, confirmText, resetOnSuccess = false, children }: ActionFormProps) {
-  const [state, formAction, pending] = useActionState(action, INITIAL_FORM_STATE);
-  const formRef = useRef<HTMLFormElement>(null);
+export function ActionForm({
+  action,
+  submitLabel,
+  pendingLabel = "Saving…",
+  confirmText,
+  resetOnSuccess = false,
+  children,
+}: ActionFormProps) {
+  const { errors, showErrors, formRef, formProps } = useFieldErrors();
+  const [state, formAction, pending] = useActionState(async (previous: FormState, formData: FormData) => {
+    const next = (await action(previous, formData)) ?? previous; // an action that redirects may return nothing
+    showErrors(next.fieldErrors);
+    return next;
+  }, INITIAL_FORM_STATE);
 
   useEffect(() => {
     if (resetOnSuccess && state.message) formRef.current?.reset();
-  }, [state, resetOnSuccess]);
+  }, [state, resetOnSuccess, formRef]);
 
   return (
     <form
       ref={formRef}
       className="form"
+      {...formProps}
       // React resets a <form action={...}> after every submit, which would wipe a long template
       // when the API rejects it; submitting by hand keeps the inputs until we decide to reset.
       onSubmit={(event) => {
@@ -37,14 +53,14 @@ export function ActionForm({ action, submitLabel, confirmText, resetOnSuccess = 
         startTransition(() => formAction(formData));
       }}
     >
-      {children}
+      <FieldErrorsProvider value={errors}>{children}</FieldErrorsProvider>
       {/* Above the messages, so a late error never moves the button from under the pointer. */}
       <div>
         <button type="submit" className="button" disabled={pending}>
           {/* Both labels share one grid cell: the button keeps the width of the longer one. */}
           <span className="button-labels">
             <span data-hidden={pending || undefined}>{submitLabel}</span>
-            <span data-hidden={!pending || undefined}>Saving…</span>
+            <span data-hidden={!pending || undefined}>{pendingLabel}</span>
           </span>
         </button>
       </div>
@@ -52,26 +68,6 @@ export function ActionForm({ action, submitLabel, confirmText, resetOnSuccess = 
         <p role="alert" className="form-error">
           {state.error}
         </p>
-      )}
-      {state.rowErrors.length > 0 && (
-        <table className="table row-errors">
-          <thead>
-            <tr>
-              <th>Row</th>
-              <th>Field</th>
-              <th>Problem</th>
-            </tr>
-          </thead>
-          <tbody>
-            {state.rowErrors.map((error, index) => (
-              <tr key={index}>
-                <td>{error.row ?? "file"}</td>
-                <td>{error.field ?? "—"}</td>
-                <td>{error.message}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
       )}
       {state.message && (
         <p role="status" className="form-success">

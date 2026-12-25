@@ -53,3 +53,19 @@ export function niceMax(value: number): number {
   const step = [1, 2, 2.5, 5, 10].find((candidate) => candidate * power >= value) ?? 10;
   return step * power;
 }
+
+// Intl.DateTimeFormat is the built-in date formatter: shorter and steadier than toLocaleString().
+const CREATED = new Intl.DateTimeFormat("en", {
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+const CREATED_EARLIER_YEAR = new Intl.DateTimeFormat("en", { year: "numeric", month: "short", day: "numeric" });
+
+/** The time matters for recent things, the year for old ones; showing both would not fit a table column. */
+export function formatCreated(value: string): string {
+  const date = new Date(value);
+  return (date.getFullYear() === new Date().getFullYear() ? CREATED : CREATED_EARLIER_YEAR).format(date);
+}

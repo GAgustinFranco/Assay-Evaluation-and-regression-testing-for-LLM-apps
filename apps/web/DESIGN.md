@@ -130,6 +130,19 @@ Measured contrast (WCAG 2 ratio, light / dark). T31 only estimated these; two va
 - The streak gold in dark mode is lighter than the `dataviz` lightness band. Kept: it is the brand color, it has 7.67
   contrast, and every interval is also printed as numbers.
 
+## What T34 changed in datasets and prompts
+
+- Detail pages read top to bottom as: versions, the content of the chosen version, then the forms that make a new one.
+- The diff is one column with two line numbers and a sign, so it fits a phone and does not rely on color. Changed words
+  are marked inside the line; long unchanged stretches fold.
+- A CSV is checked in the browser before it is sent. Problems are listed by row and column, and nothing is imported
+  until all are fixed. Replacing or keeping the current cases is a visible choice with its consequence written under it.
+- Field errors (`field.tsx`) sit under their field. They appear on submit, not on blur, so nobody is told off while still
+  typing; after that they follow the typing. The first wrong field gets focus and typed text is never lost.
+- Text over 4 lines is cut with "Show all N characters" (`long-text.tsx`), because a title tooltip does not work on touch.
+- A template identical to the version it starts from cannot be saved: it would add a version with no change.
+- Lists live in a `(list)` route group, so their skeleton does not show while a detail page loads.
+
 ## Review against generic "AI app" defaults
 
 - First draft kept the old indigo accent (`#3B5BDB`) on grey: that is the stock SaaS dashboard. Replaced
