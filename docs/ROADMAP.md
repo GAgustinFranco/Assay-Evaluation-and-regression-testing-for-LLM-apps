@@ -241,7 +241,7 @@ T31 tokens, keep `lib/` logic and tests intact, verify in the browser (light + d
   - Done when: the shell has clear hierarchy (brand, grouped nav with active state, user menu), skip link,
     page header pattern (title + description + actions) reused by every page, responsive collapse on mobile;
     login page matches the design.
-- [ ] **T33 [opt] Runs and dashboard UI** (`feat/t33-ui-runs`) — Runs list, run detail, charts.
+- [x] **T33 [opt] Runs and dashboard UI** (`feat/t33-ui-runs`) — Runs list, run detail, charts.
   - Done when: runs list and detail use the page header and table patterns; status badges, progress and
     metrics (quality, CIs, latency, cost) read at a glance; Recharts styled with the tokens (axes, tooltips,
     dark mode); empty, loading and error states designed.

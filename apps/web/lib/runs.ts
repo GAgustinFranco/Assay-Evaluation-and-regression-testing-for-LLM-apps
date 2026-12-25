@@ -27,6 +27,16 @@ export function runProgress(run: Pick<Run, "done_cases" | "failed_cases" | "tota
   return { stored, failed: run.failed_cases ?? 0, expected, percent };
 }
 
+/** Widths (0–100, % of expected) of the progress bar's two fills: results that succeeded and failed ones. */
+export function progressSegments(progress: Progress): { ok: number; failed: number } {
+  if (progress.expected === 0) return { ok: 100, failed: 0 };
+  const scale = (count: number) => (Math.max(0, count) / progress.expected) * 100;
+  // `failed` is a subset of `stored`; cap both so the bar never overflows its track.
+  const failed = Math.min(100, scale(progress.failed));
+  const ok = Math.min(100 - failed, scale(progress.stored - progress.failed));
+  return { ok, failed };
+}
+
 /** Form values for the "new run" form; empty strings mean "use the default". */
 export interface RunFormValues {
   dataset_id: string;

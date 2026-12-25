@@ -249,3 +249,11 @@ interview question with a short answer.
   simpler, Escape and backdrop close it, but Tab can still leave the open drawer.
 - Q: Why a `PageHeader` component instead of styling each `<h1>`? A: one h1 + description + actions slot per page
   keeps hierarchy and spacing identical everywhere, and later pages only pass props.
+
+## T33 — Runs and dashboard UI
+- Concepts: `loading.tsx`/`error.tsx` are Next.js route-segment Suspense and error boundaries; a div meter with
+  `role="progressbar"` + `aria-value*` replaces `<progress>`; Recharts colors via `var(--chart-*)` follow dark mode.
+- Trade-off: chart colors as CSS variables keep one source of truth, but SVG props can't read computed values, so
+  anything Recharts measures (axis width) still needs hand-tuned numbers per chart.
+- Q: Why show a table under every chart? A: means and CIs stay readable without hovering or seeing color, and
+  screen readers get the numbers directly.
