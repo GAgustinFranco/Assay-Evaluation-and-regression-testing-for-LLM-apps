@@ -13,8 +13,9 @@ export function AutoRefresh({ active, intervalMs = 2000 }: { active: boolean; in
     return () => clearInterval(timer); // stop when the run finishes or the page unmounts
   }, [active, intervalMs, router]);
   return active ? (
-    <p className="muted small" aria-live="polite">
-      Updating live…
-    </p>
+    <span className="live-indicator" aria-live="polite">
+      <span className="live-dot" aria-hidden="true" />
+      Updating live
+    </span>
   ) : null;
 }

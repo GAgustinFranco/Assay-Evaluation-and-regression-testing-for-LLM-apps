@@ -6,6 +6,7 @@ import {
   isTerminal,
   parseResultFilter,
   parseRunForm,
+  progressSegments,
   resultCategories,
   runProgress,
   type RunFormValues,
@@ -35,6 +36,14 @@ test("progress counts every repetition and never overshoots 100%", () => {
   assert.deepEqual(runProgress(run), { stored: 3, failed: 1, expected: 8, percent: 37 });
   assert.equal(runProgress({ ...run, done_cases: 9 }).percent, 100);
   assert.equal(runProgress({ ...run, total_cases: 0 }).percent, 100);
+});
+
+test("progress segments split stored results into ok and failed and never overflow", () => {
+  const base = { stored: 3, failed: 1, expected: 8, percent: 37 };
+  assert.deepEqual(progressSegments(base), { ok: 25, failed: 12.5 });
+  assert.deepEqual(progressSegments({ ...base, stored: 12, failed: 2 }), { ok: 75, failed: 25 });
+  assert.deepEqual(progressSegments({ ...base, expected: 0 }), { ok: 100, failed: 0 });
+  assert.deepEqual(progressSegments({ ...base, stored: 0, failed: 0 }), { ok: 0, failed: 0 });
 });
 
 test("run form uses API defaults for empty optional fields", () => {

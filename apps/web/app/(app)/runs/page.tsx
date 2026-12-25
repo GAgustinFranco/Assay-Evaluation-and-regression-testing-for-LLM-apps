@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { EmptyState } from "../../_components/empty-state.tsx";
+import { PageHeader } from "../../_components/page-header.tsx";
 import { getServerApiClient } from "@/lib/auth/server.ts";
 import { getProjectContext } from "@/lib/projects-server.ts";
 import { isTerminal } from "@/lib/runs.ts";
@@ -10,12 +12,17 @@ import { createRun } from "./actions.ts";
 import { AutoRefresh } from "./auto-refresh.tsx";
 import { RunProgress, StatusBadge } from "./run-status.tsx";
 
+const DESCRIPTION = "Each run sends every dataset case to a model N times, then scores the outputs.";
+
+// Intl.DateTimeFormat is the built-in date formatter: shorter and steadier than toLocaleString().
+const CREATED = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
+
 export default async function RunsPage() {
   const { current } = await getProjectContext();
   if (!current) {
     return (
       <>
-        <h1>Runs</h1>
+        <PageHeader title="Runs" description={DESCRIPTION} />
         <NoProject />
       </>
     );
@@ -30,57 +37,95 @@ export default async function RunsPage() {
       client.GET("/projects/{project_id}/prompts", { params: { path } }),
       client.GET("/projects/{project_id}/rubrics", { params: { path } }),
     ]);
+  const canStart = datasets.length > 0 && prompts.length > 0;
+  const activeCount = runs.filter((run) => !isTerminal(run.status)).length;
 
   return (
     <>
-      <h1>Runs</h1>
-      <AutoRefresh active={runs.some((run) => !isTerminal(run.status))} />
+      <PageHeader
+        title="Runs"
+        description={DESCRIPTION}
+        actions={
+          canStart && (
+            <a href="#new-run" className="button">
+              New run
+            </a>
+          )
+        }
+      >
+        <span className="muted">
+          {runs.length} {runs.length === 1 ? "run" : "runs"} in {current.name}
+        </span>
+        {activeCount > 0 && <span className="muted">· {activeCount} in progress</span>}
+        <AutoRefresh active={activeCount > 0} />
+      </PageHeader>
+
       {runs.length === 0 ? (
-        <p className="muted">No runs in {current.name} yet.</p>
+        <EmptyState
+          title="No runs yet"
+          action={
+            canStart && (
+              <a href="#new-run" className="button button-outline">
+                Start your first run
+              </a>
+            )
+          }
+        >
+          A run evaluates one prompt version on one dataset version. Results, metrics and confidence intervals show
+          up here as cases finish.
+        </EmptyState>
       ) : (
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Run</th>
-              <th>Status</th>
-              <th>Progress</th>
-              <th>Model</th>
-              <th>Repetitions</th>
-              <th>Judge</th>
-              <th>Created</th>
-            </tr>
-          </thead>
-          <tbody>
-            {runs.map((run) => (
-              <tr key={run.id}>
-                <td>
-                  <Link href={`/runs/${run.id}`} className="mono">
-                    {run.id.slice(0, 8)}
-                  </Link>
-                </td>
-                <td>
-                  <StatusBadge status={run.status} />
-                </td>
-                <td>
-                  <RunProgress run={run} />
-                </td>
-                <td>
-                  {run.provider}/{run.model}
-                </td>
-                <td>×{run.repetitions}</td>
-                <td>{run.judge_model ?? "—"}</td>
-                <td>{new Date(run.created_at).toLocaleString()}</td>
+        <div className="table-scroll">
+          <table className="table runs-table">
+            <thead>
+              <tr>
+                <th scope="col">Run</th>
+                <th scope="col">Status</th>
+                <th scope="col">Progress</th>
+                <th scope="col">Model</th>
+                <th scope="col" className="num">
+                  Repetitions
+                </th>
+                <th scope="col">Judge</th>
+                <th scope="col">Created</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {runs.map((run) => (
+                <tr key={run.id}>
+                  <td>
+                    <Link href={`/runs/${run.id}`} className="mono run-link">
+                      {run.id.slice(0, 8)}
+                    </Link>
+                  </td>
+                  <td>
+                    <StatusBadge status={run.status} />
+                  </td>
+                  <td>
+                    <RunProgress run={run} compact />
+                  </td>
+                  <td>
+                    <span className="muted">{run.provider}/</span>
+                    {run.model}
+                  </td>
+                  <td className="num">×{run.repetitions}</td>
+                  <td>{run.judge_model ?? <span className="muted">Off</span>}</td>
+                  <td className="nowrap muted">
+                    <time dateTime={run.created_at}>{CREATED.format(new Date(run.created_at))}</time>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
-      <section className="card">
-        <h2>New run</h2>
-        {datasets.length === 0 || prompts.length === 0 ? (
+      <section className="card" id="new-run" aria-labelledby="new-run-title">
+        <h2 id="new-run-title">New run</h2>
+        {!canStart ? (
           <p className="muted">
-            A run needs a <Link href="/datasets">dataset</Link> and a <Link href="/prompts">prompt</Link>.
+            A run needs a <Link href="/datasets">dataset</Link> and a <Link href="/prompts">prompt</Link>. Create both,
+            then come back here.
           </p>
         ) : (
           <ActionForm action={createRun.bind(null, current.id)} submitLabel="Start run">

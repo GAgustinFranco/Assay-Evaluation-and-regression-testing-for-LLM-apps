@@ -87,6 +87,17 @@
   --z-overlay: 40;
   --z-skip: 50;
 
+  /* Charts and data: built from the base tokens, so they follow dark mode on their own */
+  --chart-bar: var(--accent);
+  --chart-ci: var(--text);
+  --chart-grid: var(--border);
+  --chart-axis: var(--muted);
+  --chart-axis-line: var(--border-strong);
+  --chart-cursor: color-mix(in srgb, var(--surface-sunken) 75%, transparent);
+  --progress-track: var(--surface-sunken);
+  --progress-fill: var(--accent);
+  --skeleton: var(--surface-sunken);
+
   color-scheme: light;
 }
 
@@ -617,7 +628,6 @@ textarea[aria-invalid="true"] {
 }
 
 .badge-failed,
-.badge-cancelled,
 .badge-fail,
 .badge-error {
   color: var(--error);
@@ -638,6 +648,192 @@ textarea[aria-invalid="true"] {
   color: var(--warning);
   background: var(--warning-bg);
   border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+/* Status badges carry a small dot; "cancelled" stays neutral (not an error, just stopped). */
+.badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+.badge-running .badge-dot {
+  animation: pulse 1.6s var(--ease-out) infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* Numbers right-align so digits line up; dates and units never wrap mid-value. */
+.table th.num,
+.table td.num {
+  text-align: right;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* Breadcrumb above a detail page's header */
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.breadcrumb a {
+  color: var(--muted);
+}
+
+.breadcrumb a:hover {
+  color: var(--text);
+}
+
+/* Empty and error states: quiet, left-aligned, always say what to do next */
+.empty-state {
+  padding: var(--space-6) var(--space-5);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  margin-bottom: var(--space-4);
+}
+
+.card .empty-state {
+  background: transparent;
+  margin-bottom: 0;
+}
+
+.empty-state-title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.empty-state-text {
+  margin: var(--space-1) 0 0;
+  max-width: 64ch;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.empty-state-action,
+.error-state .button {
+  margin-top: var(--space-4);
+}
+
+.callout {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  margin-bottom: var(--space-4);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.callout-error {
+  color: var(--text);
+  background: var(--error-bg);
+  border-color: color-mix(in srgb, var(--error) 35%, transparent);
+  box-shadow: inset 3px 0 0 var(--error);
+}
+
+.callout-error strong {
+  color: var(--error);
+}
+
+.error-state {
+  padding: var(--space-5);
+}
+
+/* Headline numbers: label, big tabular value, CI underneath */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
+}
+
+@media (max-width: 767px) {
+  .stat {
+    padding: var(--space-3);
+  }
+
+  .stat-value {
+    font-size: var(--text-lg);
+  }
+}
+
+.stat {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  padding: var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.stat dd {
+  margin: 0;
+}
+
+.stat-label {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.stat-value {
+  font-size: var(--text-xl);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+}
+
+.stat-detail {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+/* Skeletons for loading.tsx: same shapes as the real content, a slow opacity pulse */
+.skeleton {
+  display: block;
+  height: 0.9em;
+  border-radius: var(--radius-sm);
+  background: var(--skeleton);
+  animation: pulse 1.6s var(--ease-out) infinite;
+}
+
+.skeleton-lg {
+  height: 1.6em;
+}
+
+.skeleton-chart {
+  height: 220px;
+}
+
+.skeleton-table {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  margin-bottom: var(--space-4);
+}
+
+.skeleton-row {
+  display: flex;
+  gap: var(--space-5);
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.skeleton-row:last-child {
+  border-bottom: none;
 }
 
 /* Code, prompt templates and diffs */
@@ -1246,17 +1442,120 @@ textarea[aria-invalid="true"] {
 
 /* ---------- 5. Feature styles ---------- */
 
-/* Runs: progress and charts */
+/* Runs: progress, live indicator and charts */
 .progress {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-2);
+  gap: var(--space-2) var(--space-3);
   font-variant-numeric: tabular-nums;
 }
 
 .progress progress {
   width: 140px;
+}
+
+.progress-track {
+  display: flex;
+  width: 160px;
+  height: 6px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--progress-track);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.progress-compact .progress-track {
+  width: 96px;
+}
+
+.progress-fill,
+.progress-fill-failed {
+  height: 100%;
+  transition: width var(--duration-base) var(--ease-out);
+}
+
+.progress-fill {
+  background: var(--progress-fill);
+}
+
+.progress-fill-failed {
+  background: var(--error);
+}
+
+.progress-label {
+  display: inline-flex;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.progress-compact .progress-label {
+  font-size: var(--text-xs);
+}
+
+.live-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--info);
+  font-size: var(--text-sm);
+}
+
+.live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: pulse 1.6s var(--ease-out) infinite;
+}
+
+.run-link {
+  font-weight: 500;
+}
+
+.runs-table td {
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+/* The cancel form sits inline with the header's other actions. */
+.header-form .form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.section-head {
+  margin-bottom: var(--space-4);
+}
+
+.section-head h2 {
+  margin-bottom: var(--space-1);
+}
+
+.section-head p {
+  margin: 0;
+}
+
+.filter-bar {
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.filter-count {
+  margin-left: auto;
+}
+
+.results-table td {
+  vertical-align: middle;
+}
+
+.output-label {
+  margin: var(--space-2) 0 var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--muted);
 }
 
 .chart-grid {
@@ -1271,10 +1570,27 @@ textarea[aria-invalid="true"] {
   min-width: 0;
 }
 
+.chart {
+  padding: var(--space-3) var(--space-3) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
 .chart figcaption {
   font-size: var(--text-sm);
   font-weight: 600;
-  margin-bottom: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+
+/* Recharts draws SVG text: give its numbers tabular figures and the UI font. */
+.chart .recharts-text {
+  font-family: var(--font-sans-stack);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart .recharts-wrapper:focus,
+.chart .recharts-surface:focus {
+  outline: none;
 }
 
 .chart-tooltip {
@@ -1285,6 +1601,29 @@ textarea[aria-invalid="true"] {
   padding: var(--space-2) var(--space-3);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
+  color: var(--text);
+  min-width: 160px;
+}
+
+.chart-tooltip-title {
+  margin: 0 0 var(--space-1);
+  font-weight: 600;
+}
+
+.chart-tooltip dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px var(--space-3);
+  margin: 0;
+}
+
+.chart-tooltip dt {
+  color: var(--muted);
+}
+
+.chart-tooltip dd {
+  margin: 0;
+  text-align: right;
 }
 
 .output-cell {
