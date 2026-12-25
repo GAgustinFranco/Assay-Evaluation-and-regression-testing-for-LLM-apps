@@ -1,27 +1,45 @@
-// Skeleton for the run page: header, headline numbers, then the charts card.
+// Skeleton for the run page. Same blocks at the same heights as the real page: breadcrumb, header, run settings,
+// then the metrics table (four rows, the most a plain model run produces).
+import Link from "next/link";
+
 import { PageHeader } from "../../../_components/page-header.tsx";
+import { metricsCaption } from "../copy.ts";
+import { MeasurementsSkeleton } from "../measurements.tsx";
 
 export default function RunLoading() {
   return (
     <div aria-busy="true">
-      <PageHeader title="Run" description="Loading run…" />
-      <div className="stat-grid" aria-hidden="true">
-        {Array.from({ length: 4 }, (_, index) => (
-          <div key={index} className="stat">
-            <span className="skeleton" style={{ width: "50%" }} />
-            <span className="skeleton skeleton-lg" style={{ width: "70%" }} />
-            <span className="skeleton" style={{ width: "80%" }} />
+      <nav aria-label="Breadcrumb" className="breadcrumb">
+        <Link href="/runs">Runs</Link>
+        <span aria-hidden="true">/</span>
+        <span className="skeleton" style={{ width: "72px" }} />
+      </nav>
+      <PageHeader
+        title="Loading run…"
+        actions={
+          <>
+            <span className="skeleton skeleton-button" />
+            <span className="skeleton skeleton-button" />
+          </>
+        }
+      >
+        <span className="skeleton skeleton-badge" />
+      </PageHeader>
+      <div className="spec" aria-hidden="true">
+        {Array.from({ length: 8 }, (_, index) => (
+          <div key={index}>
+            <span className="skeleton skeleton-line" style={{ width: "60%" }} />
+            <span className="skeleton skeleton-line" style={{ width: "80%" }} />
           </div>
         ))}
       </div>
-      <div className="card" aria-hidden="true">
-        <span className="skeleton" style={{ width: "20%" }} />
-        <div className="chart-grid">
-          {Array.from({ length: 3 }, (_, index) => (
-            <span key={index} className="skeleton skeleton-chart" />
-          ))}
+      <section className="section" aria-hidden="true">
+        <div className="section-head">
+          <h2>Metrics</h2>
+          <p className="muted small">{metricsCaption(0.95)}</p>
         </div>
-      </div>
+        <MeasurementsSkeleton />
+      </section>
     </div>
   );
 }

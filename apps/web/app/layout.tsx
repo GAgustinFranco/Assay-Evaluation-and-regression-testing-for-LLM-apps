@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 
@@ -23,6 +23,14 @@ const plexMono = IBM_Plex_Mono({
 export const metadata: Metadata = {
   title: "Assay",
   description: "Evaluation and regression testing for LLM apps",
+};
+
+// Browser chrome on phones takes the top bar's colour (--surface in globals.css).
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#181f1c" },
+  ],
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
