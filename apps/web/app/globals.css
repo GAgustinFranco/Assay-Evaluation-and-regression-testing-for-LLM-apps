@@ -1550,6 +1550,11 @@ textarea[aria-invalid="true"] {
   margin-top: var(--space-2);
 }
 
+/* Room for one line, which fits every login error: the panel is centred, so a taller form would move up. */
+.login-form .form-error {
+  min-height: 1lh;
+}
+
 @media (max-width: 900px) {
   .login-page {
     grid-template-columns: 1fr;
@@ -1929,6 +1934,11 @@ textarea[aria-invalid="true"] {
 .spec > div {
   min-width: 0;
   min-height: 44px;
+}
+
+/* Bars have percentage widths, so their entry needs a width of its own: about that of a real one. */
+.spec-skeleton > div {
+  min-width: 52px;
 }
 
 .spec dt {

@@ -4,7 +4,7 @@ import { useActionState } from "react";
 
 import { login, type LoginState } from "./actions.ts";
 
-const INITIAL_STATE: LoginState = { error: null };
+const INITIAL_STATE: LoginState = { error: null, email: "" };
 
 export function LoginForm({ next }: { next: string }) {
   // useActionState wires the form to the server action and keeps its last returned state.
@@ -15,7 +15,16 @@ export function LoginForm({ next }: { next: string }) {
       <input type="hidden" name="next" value={next} />
       <label>
         Email
-        <input name="email" type="email" autoComplete="email" spellCheck={false} required />
+        {/* React resets the form after every submit, back to each input's default value: the email returns, the
+            password empties. */}
+        <input
+          name="email"
+          type="email"
+          autoComplete="email"
+          spellCheck={false}
+          defaultValue={state.email}
+          required
+        />
       </label>
       <label>
         Password
@@ -24,12 +33,10 @@ export function LoginForm({ next }: { next: string }) {
       <button type="submit" disabled={pending}>
         {pending ? "Signing in…" : "Sign in"}
       </button>
-      {/* Below the button, so the message moves nothing when it arrives. */}
-      {state.error && (
-        <p role="alert" className="form-error">
-          {state.error}
-        </p>
-      )}
+      {/* Always there, with its line reserved in CSS, so the message moves nothing when it arrives. */}
+      <p role="alert" className="form-error">
+        {state.error}
+      </p>
     </form>
   );
 }
