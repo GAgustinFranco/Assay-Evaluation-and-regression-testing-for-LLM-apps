@@ -264,3 +264,10 @@ interview question with a short answer.
 - Trade-off: replacing Recharts with a CSS interval gives less code and one drawing everywhere, but no built-in tooltips or axes.
 - Q: CLS was 0.0001 but the run page still jumped 91px. Why? A: replacing a skeleton with new elements is not counted as
   a shift (the API tracks elements that persist), so compare positions before and after loading as well.
+
+## T32b — App shell and login v2
+- Concepts: a disclosure menu (button + `aria-expanded`) needs less than `role="menu"`; CSS transitions reverse from where they
+  are, keyframes restart; `useOptimistic` shows the new project before the server confirms it.
+- Trade-off: a custom project menu allows grouping and filtering, but focus, Escape and outside clicks are now our code.
+- Q: Why not switch project while the user moves through the list? A: each switch reloads data, so arrow keys would
+  trigger a chain of requests; moving only shows focus, Enter or a click confirms.

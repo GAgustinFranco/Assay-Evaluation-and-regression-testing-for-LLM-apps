@@ -26,7 +26,17 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const { next } = await searchParams;
   return (
     <div className="login-page">
-      {/* Touchstone panel: brand and what the product does. Hidden on narrow screens. */}
+      <main className="login-main">
+        <div className="login-panel">
+          <span className="login-brand">
+            <BrandLockup />
+          </span>
+          <h1>Sign in</h1>
+          <p className="muted">Sign in to evaluate your LLM apps.</p>
+          <LoginForm next={safeNextPath(next)} />
+        </div>
+      </main>
+      {/* Touchstone panel: what the product does and what it measures. On narrow screens, only the measurements. */}
       <aside className="login-aside">
         <BrandLockup />
         <div className="login-aside-body">
@@ -62,16 +72,6 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           </figure>
         )}
       </aside>
-      <main className="login-main">
-        <div className="login-panel">
-          <span className="login-brand">
-            <BrandLockup />
-          </span>
-          <h1>Sign in</h1>
-          <p className="muted">Sign in to evaluate your LLM apps.</p>
-          <LoginForm next={safeNextPath(next)} />
-        </div>
-      </main>
     </div>
   );
 }

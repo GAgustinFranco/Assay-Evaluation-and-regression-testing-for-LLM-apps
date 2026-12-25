@@ -14,6 +14,7 @@ import {
 } from "@/lib/review.ts";
 import type { Run } from "@/lib/runs.ts";
 
+import { PageHeader } from "../../_components/page-header.tsx";
 import { NoProject } from "../no-project.tsx";
 import { recordLabel } from "./actions.ts";
 import { LabelForm } from "./label-form.tsx";
@@ -39,7 +40,7 @@ export default async function ReviewPage({ searchParams }: PageProps<"/review">)
   if (!current) {
     return (
       <>
-        <h1>Review</h1>
+        <PageHeader title="Review" />
         <NoProject />
       </>
     );
@@ -52,20 +53,24 @@ export default async function ReviewPage({ searchParams }: PageProps<"/review">)
 
   const header = (
     <>
-      <h1>{params.retest ? "Review · retest" : "Review"}</h1>
+      <PageHeader
+        title={params.retest ? "Review: retest" : "Review"}
+        description={
+          <>
+            Blind human review: grade each output against the expected answer without seeing the judge.{" "}
+            {params.retest
+              ? "The retest sample is a seeded shuffle of outputs you labelled before."
+              : "The sample is stratified by category, borderline cases first."}{" "}
+            Keys: <kbd>1</kbd> correct, <kbd>2</kbd> partial, <kbd>3</kbd> incorrect, <kbd>Enter</kbd> save and next.
+          </>
+        }
+      />
       {params.retest && (
         <p className="card small">
           Test-retest: you are labelling again a sample of outputs you already labelled. Your first labels are hidden;
           answer as if you saw each output for the first time. Agreement shows on the Calibration page.
         </p>
       )}
-      <p className="muted">
-        Blind human review: grade each output against the expected answer without seeing the judge.{" "}
-        {params.retest
-          ? "The retest sample is a seeded shuffle of outputs you labelled before."
-          : "The sample is stratified by category, borderline cases first."}{" "}
-        Keys: <kbd>1</kbd> correct, <kbd>2</kbd> partial, <kbd>3</kbd> incorrect, <kbd>Enter</kbd> save and next.
-      </p>
       <form className="inline-form card" method="get">
         <label>
           Run{" "}

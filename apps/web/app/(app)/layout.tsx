@@ -16,19 +16,21 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const [user, { projects, current }] = await Promise.all([getCurrentUser(), getProjectContext()]);
   return (
     <ShellFrame
+      // The project comes first: it decides what every page below it shows.
       sidebar={
         <>
           <Link href="/" className="brand" aria-label="Assay home">
             <BrandLockup />
           </Link>
+          {current && <ProjectSwitcher projects={projects} currentId={current.id} />}
           <NavLinks />
+          <UserMenu email={user.email} />
         </>
       }
       topbar={
-        <>
-          {current && <ProjectSwitcher projects={projects} currentId={current.id} />}
-          <UserMenu email={user.email} />
-        </>
+        <span className="topbar-project" translate="no" title={current?.name}>
+          {current?.name ?? "Assay"}
+        </span>
       }
     >
       {children}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { NAV_GROUPS, NAV_ITEMS, isActiveLink } from "./nav.ts";
+import { NAV_GROUPS, NAV_ITEMS, isActiveLink, sectionPath } from "./nav.ts";
 
 test("every nav item belongs to exactly one non-empty group", () => {
   const hrefs = NAV_ITEMS.map((item) => item.href);
@@ -25,4 +25,10 @@ test("sections are active on their sub-pages but not on look-alike paths", () =>
   assert.equal(isActiveLink("/runs", "/runs"), true);
   assert.equal(isActiveLink("/runs/42", "/runs"), true);
   assert.equal(isActiveLink("/runsheet", "/runs"), false);
+});
+
+test("sectionPath drops everything after the first segment", () => {
+  assert.equal(sectionPath("/"), "/");
+  assert.equal(sectionPath("/runs"), "/runs");
+  assert.equal(sectionPath("/runs/42"), "/runs");
 });

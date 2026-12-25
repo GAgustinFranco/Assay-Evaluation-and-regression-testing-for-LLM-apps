@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // The default corner covers the account menu (development only).
+  devIndicators: { position: "bottom-right" },
   // The case-study page reads its report from disk; ship it with the standalone server.
   outputFileTracingIncludes: { "/case-study": ["./content/**/*"] },
   experimental: {

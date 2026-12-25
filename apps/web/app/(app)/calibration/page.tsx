@@ -15,6 +15,7 @@ import { getProjectContext } from "@/lib/projects-server.ts";
 import { DEFAULT_SAMPLE_SIZE } from "@/lib/review.ts";
 import type { Run } from "@/lib/runs.ts";
 
+import { PageHeader } from "../../_components/page-header.tsx";
 import { NoProject } from "../no-project.tsx";
 
 function runLabel(run: Run): string {
@@ -89,7 +90,7 @@ export default async function CalibrationPage({ searchParams }: PageProps<"/cali
   if (!current) {
     return (
       <>
-        <h1>Calibration</h1>
+        <PageHeader title="Calibration" />
         <NoProject />
       </>
     );
@@ -105,12 +106,10 @@ export default async function CalibrationPage({ searchParams }: PageProps<"/cali
 
   const header = (
     <>
-      <h1>Calibration</h1>
-      <p className="muted">
-        How far the LLM judge can be trusted: its verdicts (scores mapped to correct / partial / incorrect) against
-        blind human labels from the Review queue, per rubric version. Test-retest shows how consistent the humans
-        themselves are, which caps the agreement a judge can reach.
-      </p>
+      <PageHeader
+        title="Calibration"
+        description="How far the LLM judge can be trusted: its verdicts (scores mapped to correct / partial / incorrect) against blind human labels from the Review queue, per rubric version. Test-retest shows how consistent the humans themselves are, which caps the agreement a judge can reach."
+      />
       <div className="columns">
         <form className="inline-form card" method="get">
           <label>
