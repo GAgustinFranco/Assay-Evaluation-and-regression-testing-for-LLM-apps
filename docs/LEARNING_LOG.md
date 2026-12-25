@@ -257,3 +257,10 @@ interview question with a short answer.
   anything Recharts measures (axis width) still needs hand-tuned numbers per chart.
 - Q: Why show a table under every chart? A: means and CIs stay readable without hovering or seeing color, and
   screen readers get the numbers directly.
+
+## T31b — Design foundation v2
+- Concepts: WCAG contrast is a computed ratio (4.5:1 text, 3:1 input borders), so measure it; a forest-plot interval shows
+  mean and uncertainty in one mark; a skeleton only prevents layout shift if its heights match the real page.
+- Trade-off: replacing Recharts with a CSS interval gives less code and one drawing everywhere, but no built-in tooltips or axes.
+- Q: CLS was 0.0001 but the run page still jumped 91px. Why? A: replacing a skeleton with new elements is not counted as
+  a shift (the API tracks elements that persist), so compare positions before and after loading as well.

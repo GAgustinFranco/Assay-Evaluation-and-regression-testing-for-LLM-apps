@@ -1,24 +1,32 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { EmptyState } from "../../../_components/empty-state.tsx";
 import { PageHeader } from "../../../_components/page-header.tsx";
 import { getServerApiClient } from "@/lib/auth/server.ts";
-import { CHART_GROUPS, formatMetricValue, metricBars } from "@/lib/charts.ts";
+import { CHART_GROUPS, metricBars } from "@/lib/charts.ts";
+import { formatCount, formatDuration, formatMeasure } from "@/lib/format.ts";
 import { getProjectContext } from "@/lib/projects-server.ts";
 import { RESULT_STATUSES, filterResults, isTerminal, parseResultFilter, resultCategories } from "@/lib/runs.ts";
 
 import { ActionForm } from "../../action-form.tsx";
 import { cancelRun } from "../actions.ts";
 import { AutoRefresh } from "../auto-refresh.tsx";
+import { metricsCaption } from "../copy.ts";
+import { Measurements } from "../measurements.tsx";
 import { RunProgress, StatusBadge } from "../run-status.tsx";
-import { RunCharts } from "./run-charts.tsx";
 
 const STATUS_LABELS: Record<string, string> = {
   completed: "Completed",
   failed: "Generation failed",
   checks_failed: "Checks failed",
 };
+
+export async function generateMetadata({ params }: PageProps<"/runs/[runId]">): Promise<Metadata> {
+  const { runId } = await params;
+  return { title: `Run ${runId.slice(0, 8)} · Assay` };
+}
 
 export default async function RunPage({ params, searchParams }: PageProps<"/runs/[runId]">) {
   const [{ runId }, query, { current }] = await Promise.all([params, searchParams, getProjectContext()]);
@@ -38,13 +46,7 @@ export default async function RunPage({ params, searchParams }: PageProps<"/runs
   const shown = filterResults(results, filter);
   const filtered = filter.category !== null || filter.status !== null;
   const confidence = metrics?.confidence ?? 0.95;
-  const confidencePct = Math.round(confidence * 100);
-  const groups = CHART_GROUPS.map((group) => ({
-    id: group.id,
-    title: group.title,
-    bars: metricBars(metrics?.metrics ?? [], group.metrics),
-  }));
-  const headline = groups.flatMap((group) => group.bars);
+  const bars = CHART_GROUPS.flatMap((group) => metricBars(metrics?.metrics ?? [], group.metrics));
 
   return (
     <>
@@ -54,21 +56,7 @@ export default async function RunPage({ params, searchParams }: PageProps<"/runs
         <span className="mono">{run.id.slice(0, 8)}</span>
       </nav>
       <PageHeader
-        title={
-          <>
-            Run <span className="mono">{run.id.slice(0, 8)}</span>
-          </>
-        }
-        description={
-          <>
-            <span className="mono">
-              {run.provider}/{run.model}
-            </span>{" "}
-            · temperature {run.temperature} · ×{run.repetitions} repetitions · {run.checks.length}{" "}
-            {run.checks.length === 1 ? "check" : "checks"} · judge{" "}
-            <span className="nowrap">{run.judge_model ?? "off"}</span>
-          </>
-        }
+        title={<span translate="no">{run.model}</span>}
         actions={
           <>
             <Link href={`/compare?candidate=${run.id}`} className="button button-outline">
@@ -79,7 +67,7 @@ export default async function RunPage({ params, searchParams }: PageProps<"/runs
             </Link>
             {active && (
               <div className="header-form">
-                <ActionForm action={cancelRun.bind(null, current.id, run.id)} submitLabel="Cancel run">
+                <ActionForm action={cancelRun.bind(null, current.id, run.id)} submitLabel="Cancel run" confirmText="Cancel this run? Results stored so far are kept.">
                   {null}
                 </ActionForm>
               </div>
@@ -92,41 +80,57 @@ export default async function RunPage({ params, searchParams }: PageProps<"/runs
         <AutoRefresh active={active} />
       </PageHeader>
 
+      <dl className="spec">
+        <div>
+          <dt>Provider</dt>
+          <dd>{run.provider}</dd>
+        </div>
+        <div>
+          <dt>Judge</dt>
+          <dd>{run.judge_model ?? "Off"}</dd>
+        </div>
+        <div>
+          <dt>Temperature</dt>
+          <dd>{Number(run.temperature.toFixed(2))}</dd>
+        </div>
+        <div>
+          <dt>Repetitions</dt>
+          <dd>{run.repetitions}</dd>
+        </div>
+        <div>
+          <dt>Checks</dt>
+          <dd>{run.checks.length}</dd>
+        </div>
+        <div>
+          <dt>Duration</dt>
+          <dd>{formatDuration(run.started_at, run.finished_at) ?? "—"}</dd>
+        </div>
+        {/* Always eight entries, so the skeleton reserves the right height whatever the run is. */}
+        <div>
+          <dt>Target</dt>
+          <dd>{run.target === "rag" ? "RAG pipeline" : "Model"}</dd>
+        </div>
+        <div>
+          <dt>Git ref</dt>
+          <dd className={run.git_ref ? "mono" : undefined}>{run.git_ref ?? "None"}</dd>
+        </div>
+      </dl>
+
       {run.error && (
         <div className="callout callout-error" role="alert">
           <strong>Run failed.</strong> <span className="mono">{run.error}</span>
         </div>
       )}
 
-      {headline.length > 0 && (
-        <dl className="stat-grid" aria-label="Headline metrics">
-          {headline.map((bar) => (
-            <div key={bar.name} className="stat">
-              <dt className="stat-label">{bar.label}</dt>
-              <dd className="stat-value">{formatMetricValue(bar.name, bar.mean)}</dd>
-              <dd className="stat-detail">
-                {confidencePct}% CI {formatMetricValue(bar.name, bar.ciLow)} – {formatMetricValue(bar.name, bar.ciHigh)}
-              </dd>
-              <dd className="stat-detail">
-                {bar.nCases} {bar.nCases === 1 ? "case" : "cases"}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
-
-      <section className="card" aria-labelledby="metrics-title">
+      <section className="section" aria-labelledby="metrics-title">
         <div className="section-head">
           <h2 id="metrics-title">Metrics</h2>
-          <p className="muted small">
-            Mean per metric; error bars are {confidencePct}% bootstrap confidence intervals over cases (repetitions
-            averaged first).
-          </p>
+          <p className="muted small">{metricsCaption(confidence)}</p>
         </div>
-        <RunCharts groups={groups} confidence={confidence} />
+        <Measurements bars={bars} confidence={confidence} />
       </section>
 
-      <section className="card" aria-labelledby="results-title">
+      <section className="section" aria-labelledby="results-title">
         <div className="section-head">
           <h2 id="results-title">Results</h2>
         </div>
@@ -155,7 +159,7 @@ export default async function RunPage({ params, searchParams }: PageProps<"/runs
             </select>
           </label>
           <button type="submit" className="button button-outline">
-            Filter
+            Apply
           </button>
           {filtered && (
             <Link href={`/runs/${run.id}`} className="small">
@@ -163,7 +167,7 @@ export default async function RunPage({ params, searchParams }: PageProps<"/runs
             </Link>
           )}
           <span className="muted small filter-count">
-            {shown.length} of {results.length} results
+            {formatCount(shown.length)} of {formatCount(results.length)} results
           </span>
         </form>
         {results.length === 0 ? (
@@ -175,14 +179,15 @@ export default async function RunPage({ params, searchParams }: PageProps<"/runs
         ) : shown.length === 0 ? (
           <EmptyState title="No results match these filters" action={<Link href={`/runs/${run.id}`}>Clear filters</Link>} />
         ) : (
-          <div className="table-scroll">
+          // Two rows per result: its numbers, then the output at full width instead of in a narrow column.
+          <div className="table-scroll results-scroll">
             <table className="table small results-table">
               <thead>
                 <tr>
                   <th scope="col">Case</th>
                   <th scope="col">Category</th>
                   <th scope="col" className="num">
-                    Rep.
+                    Repetition
                   </th>
                   <th scope="col">Status</th>
                   <th scope="col">Checks</th>
@@ -195,14 +200,25 @@ export default async function RunPage({ params, searchParams }: PageProps<"/runs
                   <th scope="col" className="num">
                     Cost
                   </th>
-                  <th scope="col">Output</th>
                 </tr>
               </thead>
-              <tbody>
-                {shown.map((result) => (
-                  <tr key={result.id}>
-                    <td className="mono">{result.case_key}</td>
-                    <td>{result.category ?? <span className="muted">—</span>}</td>
+              {shown.map((result) => (
+                <tbody key={result.id}>
+                  <tr>
+                    <th scope="row">
+                      <span className="mono truncate" title={result.case_key}>
+                        {result.case_key}
+                      </span>
+                    </th>
+                    <td>
+                      {result.category ? (
+                        <span className="truncate" title={result.category}>
+                          {result.category}
+                        </span>
+                      ) : (
+                        <span className="muted">—</span>
+                      )}
+                    </td>
                     <td className="num">{result.repetition + 1}</td>
                     <td>
                       <StatusBadge status={result.status} />
@@ -210,18 +226,22 @@ export default async function RunPage({ params, searchParams }: PageProps<"/runs
                     <td>
                       {result.checks_passed === null ? (
                         <span className="muted">—</span>
-                      ) : result.checks_passed ? (
-                        <span className="badge badge-pass">Pass</span>
                       ) : (
-                        <span className="badge badge-fail">Fail</span>
+                        <StatusBadge status={result.checks_passed ? "pass" : "fail"} />
                       )}
                     </td>
                     <td className="num">{result.judge_score?.toFixed(2) ?? <span className="muted">—</span>}</td>
-                    <td className="num nowrap">{Math.round(result.latency_ms)} ms</td>
-                    <td className="num nowrap">${result.cost_usd.toFixed(4)}</td>
-                    <td className="output-cell">
+                    <td className="num nowrap">{formatMeasure("latency_ms", result.latency_ms)}</td>
+                    <td className="num nowrap">{formatMeasure("cost_usd", result.cost_usd)}</td>
+                  </tr>
+                  <tr className="result-detail">
+                    <td colSpan={8}>
                       <details>
-                        <summary>{(result.output ?? result.error ?? "").slice(0, 80) || "—"}</summary>
+                        <summary>
+                          <span className="truncate">
+                            {(result.output ?? result.error ?? "").slice(0, 240) || "Empty output"}
+                          </span>
+                        </summary>
                         <p className="output-label">Input</p>
                         <pre className="code-block">{result.input}</pre>
                         {result.output && (
@@ -230,19 +250,29 @@ export default async function RunPage({ params, searchParams }: PageProps<"/runs
                             <pre className="code-block">{result.output}</pre>
                           </>
                         )}
-                        {result.error && <p className="form-error">{result.error}</p>}
-                        {result.checks
-                          .filter((check) => !check.passed)
-                          .map((check) => (
-                            <p key={check.name} className="text-error small">
-                              ✗ {check.name}
-                            </p>
-                          ))}
+                        {result.error && (
+                          <>
+                            <p className="output-label">Error</p>
+                            <pre className="code-block text-error">{result.error}</pre>
+                          </>
+                        )}
+                        {result.checks.some((check) => !check.passed) && (
+                          <>
+                            <p className="output-label">Failed checks</p>
+                            <ul className="failed-checks">
+                              {result.checks
+                                .filter((check) => !check.passed)
+                                .map((check) => (
+                                  <li key={check.name}>{check.name}</li>
+                                ))}
+                            </ul>
+                          </>
+                        )}
                       </details>
                     </td>
                   </tr>
-                ))}
-              </tbody>
+                </tbody>
+              ))}
             </table>
           </div>
         )}

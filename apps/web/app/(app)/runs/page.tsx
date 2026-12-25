@@ -1,8 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { EmptyState } from "../../_components/empty-state.tsx";
 import { PageHeader } from "../../_components/page-header.tsx";
 import { getServerApiClient } from "@/lib/auth/server.ts";
+import { formatCount } from "@/lib/format.ts";
 import { getProjectContext } from "@/lib/projects-server.ts";
 import { isTerminal } from "@/lib/runs.ts";
 
@@ -10,19 +12,17 @@ import { ActionForm } from "../action-form.tsx";
 import { NoProject } from "../no-project.tsx";
 import { createRun } from "./actions.ts";
 import { AutoRefresh } from "./auto-refresh.tsx";
-import { RunProgress, StatusBadge } from "./run-status.tsx";
+import { RUNS_DESCRIPTION } from "./copy.ts";
+import { RunsTable } from "./runs-table.tsx";
 
-const DESCRIPTION = "Each run sends every dataset case to a model N times, then scores the outputs.";
-
-// Intl.DateTimeFormat is the built-in date formatter: shorter and steadier than toLocaleString().
-const CREATED = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
+export const metadata: Metadata = { title: "Runs · Assay" };
 
 export default async function RunsPage() {
   const { current } = await getProjectContext();
   if (!current) {
     return (
       <>
-        <PageHeader title="Runs" description={DESCRIPTION} />
+        <PageHeader title="Runs" description={RUNS_DESCRIPTION} />
         <NoProject />
       </>
     );
@@ -44,7 +44,7 @@ export default async function RunsPage() {
     <>
       <PageHeader
         title="Runs"
-        description={DESCRIPTION}
+        description={RUNS_DESCRIPTION}
         actions={
           canStart && (
             <a href="#new-run" className="button">
@@ -54,9 +54,9 @@ export default async function RunsPage() {
         }
       >
         <span className="muted">
-          {runs.length} {runs.length === 1 ? "run" : "runs"} in {current.name}
+          {formatCount(runs.length)} {runs.length === 1 ? "run" : "runs"} in {current.name}
         </span>
-        {activeCount > 0 && <span className="muted">· {activeCount} in progress</span>}
+        {activeCount > 0 && <span>{activeCount} in progress</span>}
         <AutoRefresh active={activeCount > 0} />
       </PageHeader>
 
@@ -75,49 +75,7 @@ export default async function RunsPage() {
           up here as cases finish.
         </EmptyState>
       ) : (
-        <div className="table-scroll">
-          <table className="table runs-table">
-            <thead>
-              <tr>
-                <th scope="col">Run</th>
-                <th scope="col">Status</th>
-                <th scope="col">Progress</th>
-                <th scope="col">Model</th>
-                <th scope="col" className="num">
-                  Repetitions
-                </th>
-                <th scope="col">Judge</th>
-                <th scope="col">Created</th>
-              </tr>
-            </thead>
-            <tbody>
-              {runs.map((run) => (
-                <tr key={run.id}>
-                  <td>
-                    <Link href={`/runs/${run.id}`} className="mono run-link">
-                      {run.id.slice(0, 8)}
-                    </Link>
-                  </td>
-                  <td>
-                    <StatusBadge status={run.status} />
-                  </td>
-                  <td>
-                    <RunProgress run={run} compact />
-                  </td>
-                  <td>
-                    <span className="muted">{run.provider}/</span>
-                    {run.model}
-                  </td>
-                  <td className="num">×{run.repetitions}</td>
-                  <td>{run.judge_model ?? <span className="muted">Off</span>}</td>
-                  <td className="nowrap muted">
-                    <time dateTime={run.created_at}>{CREATED.format(new Date(run.created_at))}</time>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <RunsTable runs={runs} label="Runs" />
       )}
 
       <section className="card" id="new-run" aria-labelledby="new-run-title">
@@ -141,8 +99,8 @@ export default async function RunsPage() {
                 </select>
               </label>
               <label>
-                Dataset version (empty = latest)
-                <input name="dataset_version" type="number" min={1} step={1} />
+                Dataset version
+                <input name="dataset_version" type="number" min={1} step={1} placeholder="Latest" />
               </label>
               <label>
                 Prompt
@@ -155,12 +113,18 @@ export default async function RunsPage() {
                 </select>
               </label>
               <label>
-                Prompt version (empty = latest)
-                <input name="prompt_version" type="number" min={1} step={1} />
+                Prompt version
+                <input name="prompt_version" type="number" min={1} step={1} placeholder="Latest" />
               </label>
               <label>
-                Model (empty = configured default)
-                <input name="model" maxLength={200} />
+                Model
+                <input
+                  name="model"
+                  maxLength={200}
+                  placeholder="Configured default"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
               </label>
               <label>
                 Rubric for the LLM judge

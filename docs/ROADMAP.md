@@ -236,6 +236,11 @@ T31 tokens, keep `lib/` logic and tests intact, verify in the browser (light + d
     tokens (color incl. dark mode, type scale with a deliberate font via `next/font`, spacing, radius, shadow,
     motion with `prefers-reduced-motion`); base primitives restyled: button variants, inputs/selects, labels,
     cards, tables (tabular numbers), badges, code blocks, focus-visible rings; every page still renders.
+- [x] **T31b [opt] Design foundation v2** (`feat/t31b-design-v2`) — Redo of T31 with the design skills actually applied,
+  covering what sits on the foundation: shell, login, overview, runs.
+  - Done when: `DESIGN.md` records the refined direction with measured contrast; runs list, run detail, overview and
+    login use it; worst-case data and loading states checked at mobile and desktop width, light and dark;
+    `web-design-guidelines` findings in scope fixed; the other pages still render.
 - [x] **T32 [opt] App shell and login** (`feat/t32-ui-shell`) — Sidebar, top bar, navigation, project switcher,
   login page.
   - Done when: the shell has clear hierarchy (brand, grouped nav with active state, user menu), skip link,

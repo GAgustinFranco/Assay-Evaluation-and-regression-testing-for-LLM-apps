@@ -15,7 +15,7 @@ export function BrandLockup() {
   return (
     <span className="brand-lockup">
       <BrandMark />
-      <span className="brand-name">Assay</span>
+      <span className="brand-name" translate="no">Assay</span>
     </span>
   );
 }
