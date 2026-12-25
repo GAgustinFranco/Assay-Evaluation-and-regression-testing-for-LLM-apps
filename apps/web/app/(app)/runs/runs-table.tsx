@@ -1,27 +1,11 @@
 // The runs table, shared by the runs list and the overview.
 import Link from "next/link";
 
-import { formatDuration } from "@/lib/format.ts";
+import { formatCreated, formatDuration } from "@/lib/format.ts";
 import { runSpan } from "@/lib/results.ts";
 import type { Run } from "@/lib/runs.ts";
 
 import { RunProgress, StatusBadge } from "./run-status.tsx";
-
-// Intl.DateTimeFormat is the built-in date formatter: shorter and steadier than toLocaleString().
-const CREATED = new Intl.DateTimeFormat("en", {
-  month: "short",
-  day: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
-const CREATED_EARLIER_YEAR = new Intl.DateTimeFormat("en", { year: "numeric", month: "short", day: "numeric" });
-
-/** The time matters for recent runs, the year for old ones; showing both would not fit the column. */
-function formatCreated(value: string): string {
-  const date = new Date(value);
-  return (date.getFullYear() === new Date().getFullYear() ? CREATED : CREATED_EARLIER_YEAR).format(date);
-}
 
 const NONE = <span className="muted">—</span>;
 

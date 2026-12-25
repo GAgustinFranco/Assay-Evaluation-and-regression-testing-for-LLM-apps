@@ -1,21 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { EmptyState } from "../../_components/empty-state.tsx";
-import { PageHeader } from "../../_components/page-header.tsx";
+import { EmptyState } from "../../../_components/empty-state.tsx";
+import { PageHeader } from "../../../_components/page-header.tsx";
 import { getServerApiClient } from "@/lib/auth/server.ts";
 import { formatCount } from "@/lib/format.ts";
 import { getProjectContext } from "@/lib/projects-server.ts";
 import { paginate } from "@/lib/results.ts";
 import { isTerminal } from "@/lib/runs.ts";
 
-import { ActionForm } from "../action-form.tsx";
-import { NoProject } from "../no-project.tsx";
-import { createRun } from "./actions.ts";
-import { AutoRefresh } from "./auto-refresh.tsx";
-import { RUNS_DESCRIPTION } from "./copy.ts";
-import { Pagination } from "./pagination.tsx";
-import { RunsTable } from "./runs-table.tsx";
+import { ActionForm } from "../../action-form.tsx";
+import { NoProject } from "../../no-project.tsx";
+import { createRun } from "../actions.ts";
+import { AutoRefresh } from "../auto-refresh.tsx";
+import { RUNS_DESCRIPTION } from "../copy.ts";
+import { Pagination } from "../pagination.tsx";
+import { RunsTable } from "../runs-table.tsx";
 
 const RUNS_PER_PAGE = 25;
 

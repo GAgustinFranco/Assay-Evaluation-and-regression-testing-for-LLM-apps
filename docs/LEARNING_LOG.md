@@ -278,3 +278,10 @@ interview question with a short answer.
 - Trade-off: filters and pages live in the URL and render on the server, so links are shareable, but each click is a request.
 - Q: Why no interval on the category means? A: with 6 to 10 cases it would be very wide and invite comparing noise; the
   page shows the case count and says small categories vary a lot.
+
+## T34 — Datasets and prompts UI
+- Concepts: a line diff is a longest-common-subsequence problem; `loading.tsx` also covers nested routes, and a route group
+  limits it; `setCustomValidity` puts our own rules into the browser's form validation.
+- Trade-off: checking the CSV in the browser gives instant row errors, but the rules now live in two places; the API stays the authority.
+- Q: Why validate again on the server? A: browser checks are for the user's comfort; anyone can call the API directly, and only
+  the server sees conflicts such as a duplicate name.

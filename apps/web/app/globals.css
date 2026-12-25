@@ -492,6 +492,26 @@ textarea[aria-invalid="true"] {
   gap: var(--space-4);
 }
 
+/* A field reads label, hint, control, then what was found or what is wrong. */
+.field {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.field-hint,
+.field-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.field .input-short {
+  width: 12ch;
+}
+
 .form label,
 .login-form label {
   display: grid;
@@ -653,10 +673,6 @@ textarea[aria-invalid="true"] {
 
 .table .mono {
   white-space: nowrap;
-}
-
-.row-errors td {
-  color: var(--error);
 }
 
 /* Badges: small rectangular stamps, always text + color */
@@ -921,32 +937,6 @@ textarea[aria-invalid="true"] {
   tab-size: 2;
 }
 
-.diff {
-  padding-left: 0;
-  padding-right: 0;
-}
-
-.diff span {
-  display: block;
-  padding: 0 var(--space-4);
-}
-
-.diff-added {
-  background: var(--added-bg);
-  color: var(--success);
-  box-shadow: inset 3px 0 0 var(--success);
-}
-
-.diff-removed {
-  background: var(--removed-bg);
-  color: var(--error);
-  box-shadow: inset 3px 0 0 var(--error);
-}
-
-.diff-hunk,
-.diff-file {
-  color: var(--muted);
-}
 
 /* ---------- 4. App shell ---------- */
 /*
@@ -2685,6 +2675,405 @@ main:has([data-pending="true"]) .case-table {
   box-shadow: 0 0 0 2px var(--surface);
 }
 
+/*
+ * Datasets and prompts: lists. Name over description, like the runs table, with fixed columns so a long name is
+ * cut instead of pushing the date off the page.
+ */
+.list-table,
+.versions-table,
+.dataset-cases,
+.preview-table {
+  table-layout: fixed;
+}
+
+.list-table tbody tr,
+.versions-table tbody tr {
+  position: relative;
+}
+
+.list-table td {
+  height: 61px;
+  vertical-align: middle;
+}
+
+.list-table td:not(.list-name) {
+  font-size: var(--text-sm);
+}
+
+.list-table .row-link {
+  font-weight: 500;
+}
+
+.list-description {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.list-table thead .list-version {
+  width: 96px;
+}
+
+.list-table thead .list-number {
+  width: 104px;
+}
+
+.list-table thead .list-created,
+.versions-table thead .version-created {
+  width: 136px;
+}
+
+/* Names of columns that only a narrow screen needs, next to the value. */
+.cell-label {
+  display: none;
+}
+
+/* Versions: one line each. The change in cases sits before the count, so the counts still line up. */
+.versions-table thead .version-number {
+  width: 96px;
+}
+
+.versions-table thead .version-cases {
+  width: 132px;
+}
+
+.versions-table thead .version-holdout {
+  width: 96px;
+}
+
+.versions-table thead .version-variables {
+  width: 32%;
+}
+
+.versions-table td {
+  height: 41px;
+  vertical-align: middle;
+  font-size: var(--text-sm);
+}
+
+.version-change {
+  margin-right: var(--space-2);
+  font-weight: 400;
+}
+
+.versions-table tr.selected .muted {
+  font-weight: 400;
+}
+
+.note-text {
+  max-width: 80ch;
+  overflow-wrap: anywhere;
+}
+
+/* Cases of a dataset. Questions and answers wrap: they are what the page is for. */
+.dataset-cases thead .case-position {
+  width: 56px;
+}
+
+.dataset-cases thead .case-group {
+  width: 152px;
+}
+
+.dataset-cases thead .case-split {
+  width: 88px;
+}
+
+.dataset-cases .case-group .badge {
+  margin-top: var(--space-1);
+}
+
+.dataset-cases .case-group,
+.dataset-cases .case-split,
+.dataset-cases .case-position {
+  font-size: var(--text-sm);
+}
+
+.dataset-cases td {
+  vertical-align: baseline;
+}
+
+.long-text {
+  display: block;
+  max-width: 72ch;
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.long-text[data-cut] {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.show-all {
+  display: inline-block;
+  margin-top: var(--space-1);
+}
+
+.dataset-cases,
+.preview-table {
+  transition: opacity var(--duration-fast) ease;
+}
+
+/* Another page of cases is loading, or the preview no longer matches the filters above it. */
+main:has([data-pending="true"]) .dataset-cases,
+.preview-table[data-stale] {
+  opacity: 0.5;
+}
+
+main:has([data-pending="true"]) .dataset-cases {
+  transition-delay: 200ms;
+}
+
+/* CSV import: a place to drop the file, what the check found, and the rows to fix. */
+.drop-zone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px dashed var(--control-border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  transition:
+    background-color var(--duration-fast) ease,
+    border-color var(--duration-fast) ease;
+}
+
+.drop-zone[data-dragging] {
+  border-color: var(--text);
+  background: var(--surface-sunken);
+}
+
+.drop-zone[data-invalid] {
+  border-color: var(--error);
+}
+
+.drop-zone .button {
+  display: inline-flex;
+}
+
+/* The real input is hidden, so its label shows the focus ring. */
+.drop-zone input:focus-visible + .button {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.drop-zone-file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  font-weight: 500;
+}
+
+.csv-check p {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.csv-check:empty {
+  display: none;
+}
+
+.problems-table {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.problems-table td:last-child {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.problem-field {
+  max-width: 30ch;
+  overflow-wrap: break-word; /* unlike "anywhere", keeps the column as wide as its longest word */
+}
+
+.choices {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: var(--text-sm);
+}
+
+.choices legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-weight: 500;
+}
+
+.form .choices label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+.choices input {
+  flex: none;
+  margin: 3px 0 0;
+}
+
+.choices .field-hint {
+  display: block;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+/* Prompt template. Variables are marked, because they are what changes from case to case. */
+.template {
+  max-height: 520px;
+  margin: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.template-variable {
+  border-radius: 2px;
+  background: var(--info-bg);
+  color: var(--info);
+}
+
+/*
+ * Template diff. The text stays in ink so it can be read; the row tint and the sign say what happened to a line,
+ * and a stronger tint with an underline or a strike marks the words that changed inside it.
+ */
+.diff {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--surface);
+  font-family: var(--font-mono-stack);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.diff td {
+  padding: 1px var(--space-2);
+  vertical-align: top;
+}
+
+/* Line numbers and signs stay out of copied text. */
+.diff-number,
+.diff-sign {
+  width: 1px;
+  color: var(--muted);
+  text-align: right;
+  user-select: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.diff .diff-number {
+  min-width: 40px;
+}
+
+.diff .diff-sign {
+  min-width: 24px;
+  text-align: center;
+}
+
+.diff .diff-text {
+  padding-right: var(--space-4);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  tab-size: 2;
+}
+
+.diff-text:empty::after {
+  content: " "; /* an empty line keeps its height */
+}
+
+.diff-added > td {
+  background: var(--added-bg);
+}
+
+.diff-removed > td {
+  background: var(--removed-bg);
+}
+
+.diff-added .diff-sign {
+  color: var(--success);
+  font-weight: 500;
+}
+
+.diff-removed .diff-sign {
+  color: var(--error);
+  font-weight: 500;
+}
+
+.diff ins,
+.diff del {
+  border-radius: 2px;
+  text-decoration-thickness: 1px;
+}
+
+.diff ins {
+  background: color-mix(in srgb, var(--success) 26%, transparent);
+  text-decoration-line: underline;
+  text-underline-offset: 3px;
+}
+
+.diff del {
+  background: color-mix(in srgb, var(--error) 22%, transparent);
+  text-decoration-line: line-through;
+}
+
+.diff-skipped td {
+  padding: var(--space-1) var(--space-4);
+  background: var(--surface-sunken);
+  color: var(--muted);
+  font-family: var(--font-sans-stack);
+}
+
+/* Skeletons with the row heights of the tables above. */
+.skeleton-list,
+.skeleton-version,
+.skeleton-case {
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 0;
+}
+
+.skeleton-list {
+  height: 61px;
+}
+
+.skeleton-version {
+  height: 41px;
+}
+
+.skeleton-case {
+  height: 64px;
+}
+
+.page-header-description .skeleton-line {
+  height: 23px;
+}
+
+.filter-bar-skeleton {
+  height: var(--control-height);
+}
+
+.template-skeleton {
+  height: 160px;
+}
+
 /* ---------- 6. Narrow screens and touch ---------- */
 @media (max-width: 1099px) {
   .run-extra {
@@ -2768,6 +3157,164 @@ main:has([data-pending="true"]) .case-table {
 
   .measurement-unit {
     display: inline;
+  }
+
+  /* Datasets and prompts: the same stacked rows. */
+  .list-table,
+  .list-table tbody,
+  .versions-table,
+  .versions-table tbody,
+  .dataset-cases,
+  .dataset-cases tbody,
+  .preview-table,
+  .preview-table tbody {
+    display: block;
+  }
+
+  .list-table thead,
+  .versions-table thead,
+  .dataset-cases thead,
+  .preview-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .list-table tbody tr,
+  .versions-table tbody tr,
+  .dataset-cases tbody tr,
+  .preview-table tbody tr {
+    display: grid;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-3);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .list-table tbody tr:last-child,
+  .versions-table tbody tr:last-child,
+  .dataset-cases tbody tr:last-child,
+  .preview-table tbody tr:last-child {
+    border-bottom: none;
+  }
+
+  .list-table tbody tr > *,
+  .versions-table tbody tr > *,
+  .dataset-cases tbody tr > *,
+  .preview-table tbody tr > * {
+    width: auto;
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    border: none;
+  }
+
+  .list-table .cell-label,
+  .versions-table .cell-label {
+    display: inline;
+  }
+
+  .dataset-cases .cell-label,
+  .preview-table .cell-label {
+    display: block;
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+
+  .list-table tbody tr {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+
+  .list-table .list-name {
+    grid-column: 1 / -1;
+  }
+
+  .list-table .num:not(.list-created) {
+    color: var(--muted);
+    text-align: left;
+  }
+
+  .list-table .list-created {
+    grid-column: 3;
+  }
+
+  /* Version and date, then the note, then its numbers. */
+  .versions-table tbody tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .versions-table .version-created {
+    grid-area: 1 / 2;
+  }
+
+  .versions-table .version-note,
+  .versions-table .version-variables {
+    grid-column: 1 / -1;
+  }
+
+  .versions-table td.version-cases {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
+
+  .versions-table .version-holdout {
+    display: none;
+  }
+
+  .versions-table tr.selected {
+    background: var(--accent-bg);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+
+  .versions-table tr.selected td:first-child {
+    box-shadow: none;
+  }
+
+  /* Position, category and split on one line, then the question and its answer. */
+  .dataset-cases tbody tr {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    row-gap: var(--space-2);
+  }
+
+  .dataset-cases .case-position {
+    grid-area: 1 / 1;
+    min-width: 2ch;
+  }
+
+  .dataset-cases .case-group {
+    grid-area: 1 / 2;
+    color: var(--muted);
+  }
+
+  .dataset-cases .case-split {
+    grid-area: 1 / 3;
+    color: var(--muted);
+  }
+
+  .dataset-cases .case-ask,
+  .dataset-cases .case-answer {
+    grid-column: 1 / -1;
+  }
+
+  /* One column of numbers less: the new line number is the one to look for in the current template. */
+  .diff tr:not(.diff-skipped) > .diff-number:first-child {
+    display: none;
+  }
+
+  .skeleton-list,
+  .skeleton-version {
+    height: 92px;
+  }
+
+  .skeleton-case {
+    height: 150px;
+  }
+
+  /* The filters take two rows here. */
+  .filter-bar-skeleton {
+    height: calc(2 * var(--control-height) + var(--space-3));
   }
 
   .skeleton-table .skeleton-head {
@@ -2882,6 +3429,11 @@ main:has([data-pending="true"]) .case-table {
     --control-height: 44px;
   }
 
+  /* There is nothing to drag from on a phone. */
+  .drop-zone-tip {
+    display: none;
+  }
+
   input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
   select,
   textarea,
@@ -2898,7 +3450,10 @@ main:has([data-pending="true"]) .case-table {
   .nav-link,
   .menu-trigger,
   .menu-item,
-  .case-detail summary {
+  .case-detail summary,
+  .show-all,
+  .drop-zone-file .link-button,
+  .choices label {
     min-height: 44px;
   }
 }

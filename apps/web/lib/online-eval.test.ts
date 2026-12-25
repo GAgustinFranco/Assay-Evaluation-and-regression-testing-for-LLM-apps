@@ -73,7 +73,9 @@ test("rejects bad input before calling the API", () => {
   assert.match(error({ size: "2.5" }) ?? "", /whole number/);
   assert.match(error({ seed: "abc" }) ?? "", /Seed/);
   assert.match(error({ since: "2026-02-31" }) ?? "", /valid/);
-  assert.match(error({ since: "2026-12-03", until: "2026-12-02" }) ?? "", /not be after/);
+  assert.match(error({ since: "2026-12-03", until: "2026-12-02" }) ?? "", /not be before/);
+  const wrongSize = parseSampleForm(form({ collection_id: "c1", size: "0" }));
+  assert.equal(wrongSize.ok ? null : wrongSize.field, "size"); // so the message goes next to it
   assert.equal(utcDay("2026-02-28"), Date.UTC(2026, 1, 28));
 });
 
@@ -99,7 +101,7 @@ test("posts the request and returns API errors as messages", async () => {
 });
 
 test("summaries cover preview, created version, nothing new and no traces", () => {
-  assert.match(sampleSummary(RESULT), /^Preview: 2 new cases from 120 eligible traces \(skipped 3 already/);
+  assert.match(sampleSummary(RESULT), /^Preview: 2 new cases from 120 eligible traces\. Skipped 3 already in the dataset, 1 repeated\. Nothing/);
   const version = { version: 4 } as NonNullable<SampleOut["version"]>;
   assert.match(sampleSummary({ ...RESULT, version }), /^Created version 4: 2 new cases/);
   assert.match(sampleSummary({ ...RESULT, cases: [] }), /^Nothing new to add/);

@@ -38,3 +38,54 @@ export async function importCsv(
     rowErrors: csvRowErrors(error),
   };
 }
+
+export type DatasetCase = Schemas["CaseOut"];
+export type Split = DatasetCase["split"];
+
+/** Which cases of a version to list; lives in the query string, like the filters of a run. */
+export interface CaseFilter {
+  category: string | null;
+  split: Split | null;
+}
+
+export function parseCaseFilter(query: Record<string, string | string[] | undefined>): CaseFilter {
+  const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) || null;
+  const split = one(query.split);
+  return { category: one(query.category), split: split === "dev" || split === "holdout" ? split : null };
+}
+
+export function filterDatasetCases(cases: DatasetCase[], filter: CaseFilter): DatasetCase[] {
+  return cases.filter(
+    (item) =>
+      (filter.category === null || item.category === filter.category) &&
+      (filter.split === null || item.split === filter.split),
+  );
+}
+
+/** URL of a dataset page view; the defaults stay out of it. */
+export function datasetHref(
+  datasetId: string,
+  view: Partial<CaseFilter> & { version?: number | null; page?: number; allVersions?: boolean } = {},
+): string {
+  const query = new URLSearchParams();
+  if (view.version) query.set("version", String(view.version));
+  if (view.allVersions) query.set("versions", "all");
+  if (view.category) query.set("category", view.category);
+  if (view.split) query.set("split", view.split);
+  if (view.page && view.page > 1) query.set("page", String(view.page));
+  const text = query.toString();
+  return `/datasets/${datasetId}${text && `?${text}`}`;
+}
+
+/** Newest first, each with the change in cases since the version before it (null for the first one). */
+export function versionHistory<T extends { version: number; case_count: number }>(
+  versions: T[],
+): (T & { change: number | null })[] {
+  const ordered = versions.toSorted((a, b) => a.version - b.version);
+  return ordered
+    .map((version, index) => {
+      const previous = ordered[index - 1];
+      return { ...version, change: previous ? version.case_count - previous.case_count : null };
+    })
+    .reverse();
+}
