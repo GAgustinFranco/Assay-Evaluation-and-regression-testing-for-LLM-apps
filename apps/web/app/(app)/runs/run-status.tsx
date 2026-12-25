@@ -1,12 +1,6 @@
 // Status badge and progress shared by the overview, the runs list and the run page.
-import { formatCount } from "@/lib/format.ts";
+import { formatCount, humanize } from "@/lib/format.ts";
 import { isTerminal, progressSegments, runProgress, type Run } from "@/lib/runs.ts";
-
-/** Sentence-case label for a run or result status ("checks_failed" → "Checks failed"). */
-function statusLabel(status: string): string {
-  const text = status.replaceAll("_", " ");
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
 
 /** One shape per outcome, so a column of statuses can be scanned without relying on colour. */
 const STATUS_ICONS: Record<string, string> = {
@@ -19,7 +13,8 @@ const STATUS_ICONS: Record<string, string> = {
   cancelled: "M3 6h6",
 };
 
-export function StatusBadge({ status }: { status: string }) {
+/** `label` replaces the status name when a count says more ("2 of 3"); the shape and colour stay. */
+export function StatusBadge({ status, label }: { status: string; label?: string }) {
   const icon = STATUS_ICONS[status];
   return (
     <span className={`badge badge-status badge-${status}`}>
@@ -28,7 +23,7 @@ export function StatusBadge({ status }: { status: string }) {
           <path d={icon} />
         </svg>
       )}
-      {statusLabel(status)}
+      {label ?? humanize(status)}
     </span>
   );
 }

@@ -6,6 +6,7 @@ import { PageHeader } from "../../_components/page-header.tsx";
 import { getServerApiClient } from "@/lib/auth/server.ts";
 import { formatCount } from "@/lib/format.ts";
 import { getProjectContext } from "@/lib/projects-server.ts";
+import { paginate } from "@/lib/results.ts";
 import { isTerminal } from "@/lib/runs.ts";
 
 import { ActionForm } from "../action-form.tsx";
@@ -13,12 +14,15 @@ import { NoProject } from "../no-project.tsx";
 import { createRun } from "./actions.ts";
 import { AutoRefresh } from "./auto-refresh.tsx";
 import { RUNS_DESCRIPTION } from "./copy.ts";
+import { Pagination } from "./pagination.tsx";
 import { RunsTable } from "./runs-table.tsx";
+
+const RUNS_PER_PAGE = 25;
 
 export const metadata: Metadata = { title: "Runs · Assay" };
 
-export default async function RunsPage() {
-  const { current } = await getProjectContext();
+export default async function RunsPage({ searchParams }: PageProps<"/runs">) {
+  const [{ page: pageQuery }, { current }] = await Promise.all([searchParams, getProjectContext()]);
   if (!current) {
     return (
       <>
@@ -39,6 +43,7 @@ export default async function RunsPage() {
     ]);
   const canStart = datasets.length > 0 && prompts.length > 0;
   const activeCount = runs.filter((run) => !isTerminal(run.status)).length;
+  const page = paginate(runs, pageQuery, RUNS_PER_PAGE);
 
   return (
     <>
@@ -75,7 +80,10 @@ export default async function RunsPage() {
           up here as cases finish.
         </EmptyState>
       ) : (
-        <RunsTable runs={runs} label="Runs" />
+        <>
+          <RunsTable runs={page.items} label="Runs" />
+          <Pagination page={page} unit="runs" href={(to) => (to > 1 ? `/runs?page=${to}` : "/runs")} />
+        </>
       )}
 
       <section className="card" id="new-run" aria-labelledby="new-run-title">

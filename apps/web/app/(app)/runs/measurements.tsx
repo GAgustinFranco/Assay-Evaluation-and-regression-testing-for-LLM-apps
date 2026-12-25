@@ -71,11 +71,18 @@ export function Measurements({ bars, confidence }: { bars: MetricBar[]; confiden
                 {formatMeasure(bar.name, bar.mean)}
               </td>
               <td role="cell" className="measurement-scale">
-                <Streak low={bar.ciLow} high={bar.ciHigh} mean={bar.mean} max={max} />
-                <span className="streak-ends">
-                  <span>0</span>
-                  <span>{isScore(bar.name) ? "1" : formatMeasure(bar.name, max)}</span>
-                </span>
+                {bar.ciHigh === 0 ? (
+                  // Nothing to scale: any axis end would be made up.
+                  <span className="muted small">Zero in every case</span>
+                ) : (
+                  <>
+                    <Streak low={bar.ciLow} high={bar.ciHigh} mean={bar.mean} max={max} />
+                    <span className="streak-ends">
+                      <span>0</span>
+                      <span>{isScore(bar.name) ? "1" : formatMeasure(bar.name, max)}</span>
+                    </span>
+                  </>
+                )}
               </td>
               <td role="cell" className="num measurement-interval">
                 {formatMeasure(bar.name, bar.ciLow)} – {formatMeasure(bar.name, bar.ciHigh)}

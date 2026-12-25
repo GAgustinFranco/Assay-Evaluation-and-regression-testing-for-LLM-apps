@@ -9,6 +9,12 @@ export function formatCount(value: number): string {
   return COUNT.format(value);
 }
 
+/** Text for an API identifier: "checks_failed" → "Checks failed". */
+export function humanize(name: string): string {
+  const text = name.replaceAll("_", " ").trim();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /** Time between two ISO dates as its two largest units ("4m 5s", "2h 41m"); null when either is missing. */
 export function formatDuration(start: string | null, end: string | null): string | null {
   if (!start || !end) return null;

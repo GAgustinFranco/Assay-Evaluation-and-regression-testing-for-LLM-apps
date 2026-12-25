@@ -271,3 +271,10 @@ interview question with a short answer.
 - Trade-off: a custom project menu allows grouping and filtering, but focus, Escape and outside clicks are now our code.
 - Q: Why not switch project while the user moves through the list? A: each switch reloads data, so arrow keys would
   trigger a chain of requests; moving only shows focus, Enter or a click confirms.
+
+## T33b — Runs and dashboard UI v2
+- Concepts: small multiples (one bar per repetition) show consistency that a mean hides; `useLinkStatus` marks a link as
+  pending while the server renders; `:has()` lets that marker dim the table without client state.
+- Trade-off: filters and pages live in the URL and render on the server, so links are shareable, but each click is a request.
+- Q: Why no interval on the category means? A: with 6 to 10 cases it would be very wide and invite comparing noise; the
+  page shows the case count and says small categories vary a lot.

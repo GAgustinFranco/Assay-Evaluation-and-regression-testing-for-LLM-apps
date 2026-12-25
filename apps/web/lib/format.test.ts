@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { formatCount, formatDuration, formatMeasure, niceMax } from "./format.ts";
+import { formatCount, formatDuration, formatMeasure, humanize, niceMax } from "./format.ts";
+
+test("identifiers become sentence-case text", () => {
+  assert.equal(humanize("no_hallucination"), "No hallucination");
+  assert.equal(humanize("pass"), "Pass");
+  assert.equal(humanize(""), "");
+});
 
 test("durations show the two largest units", () => {
   const start = "2026-12-24T10:00:00Z";

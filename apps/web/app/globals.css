@@ -91,13 +91,7 @@
   --z-overlay: 40;
   --z-skip: 50;
 
-  /* Charts and data: built from the base tokens, so they follow dark mode on their own */
-  --chart-bar: var(--accent);
-  --chart-ci: var(--text);
-  --chart-grid: var(--border);
-  --chart-axis: var(--muted);
-  --chart-axis-line: var(--border-strong);
-  --chart-cursor: color-mix(in srgb, var(--surface-sunken) 75%, transparent);
+  /* Data marks: built from the base tokens, so they follow dark mode on their own */
   --progress-track: var(--surface-sunken);
   --progress-fill: var(--muted); /* gold means "measured"; progress is not a measurement */
   --progress-failed: #b3261e;
@@ -105,6 +99,8 @@
   --streak-mark: var(--text);
   --streak-track: var(--border-strong);
   --streak-ring: var(--surface);
+  --score-mark: var(--text); /* one measured value; gold stays for intervals */
+  --score-track: var(--border);
   --skeleton: var(--surface-sunken);
 
   color-scheme: light;
@@ -835,54 +831,6 @@ textarea[aria-invalid="true"] {
   padding: var(--space-5);
 }
 
-/* Headline numbers: label, big tabular value, CI underneath */
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: var(--space-3);
-  margin: 0 0 var(--space-4);
-}
-
-@media (max-width: 767px) {
-  .stat {
-    padding: var(--space-3);
-  }
-
-  .stat-value {
-    font-size: var(--text-lg);
-  }
-}
-
-.stat {
-  display: grid;
-  gap: var(--space-1);
-  align-content: start;
-  padding: var(--space-4);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-}
-
-.stat dd {
-  margin: 0;
-}
-
-.stat-label {
-  font-size: var(--text-sm);
-  color: var(--muted);
-}
-
-.stat-value {
-  font-size: var(--text-xl);
-  font-weight: 600;
-  line-height: var(--leading-tight);
-}
-
-.stat-detail {
-  font-size: var(--text-xs);
-  color: var(--muted);
-}
-
 /* Skeletons for loading.tsx: same shapes as the real content, a slow opacity pulse */
 .skeleton {
   display: block;
@@ -908,14 +856,6 @@ textarea[aria-invalid="true"] {
 .skeleton-button {
   width: 96px;
   height: var(--control-height);
-}
-
-.skeleton-lg {
-  height: 1.6em;
-}
-
-.skeleton-chart {
-  height: 220px;
 }
 
 .skeleton-table {
@@ -1885,17 +1825,13 @@ input.project-filter:focus-visible {
 
 /* ---------- 5. Feature styles ---------- */
 
-/* Runs: progress, live indicator and charts */
+/* Runs: progress and live indicator */
 .progress {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
   font-variant-numeric: tabular-nums;
-}
-
-.progress progress {
-  width: 140px;
 }
 
 .progress-track {
@@ -1910,10 +1846,6 @@ input.project-filter:focus-visible {
   box-shadow: inset 0 0 0 1px var(--border);
 }
 
-.progress-compact .progress-track {
-  width: 96px;
-}
-
 .progress-fill,
 .progress-fill-failed {
   height: 100%;
@@ -1924,6 +1856,7 @@ input.project-filter:focus-visible {
 }
 
 .progress-fill-failed {
+  min-width: 3px; /* 2 failures in 300 must still show */
   background: var(--progress-failed);
 }
 
@@ -1932,10 +1865,6 @@ input.project-filter:focus-visible {
   gap: var(--space-2);
   font-size: var(--text-sm);
   white-space: nowrap;
-}
-
-.progress-compact .progress-label {
-  font-size: var(--text-xs);
 }
 
 .live-indicator {
@@ -1995,33 +1924,16 @@ input.project-filter:focus-visible {
   font-size: var(--text-sm);
 }
 
+.runs-table .progress {
+  column-gap: var(--space-2);
+}
+
 .runs-table .progress-track {
-  width: 64px;
+  width: 40px; /* leaves room for "2,000 of 2,000" and "49 failed" on one line */
 }
 
 .run-link {
-  display: block;
-  overflow: hidden;
   font-weight: 500;
-  text-decoration: none;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* The whole row opens the run: the link's hit area covers it. */
-.run-link::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-}
-
-.run-link:focus-visible {
-  outline: none;
-}
-
-.run-link:focus-visible::after {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
 }
 
 .run-meta {
@@ -2251,57 +2163,350 @@ input.project-filter:focus-visible {
   margin: 0;
 }
 
+/* The outcome filter is a row of links with counts: the counts say where to look before anything is clicked. */
 .filter-bar {
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  margin-bottom: var(--space-3);
 }
 
-.filter-count {
-  margin-left: auto;
+.segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
 }
 
-.results-table tbody th,
-.results-table td {
+.segments a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  text-decoration: none;
+  white-space: nowrap;
+  user-select: none;
+  transition:
+    background-color var(--duration-fast) ease,
+    transform var(--duration-press) var(--ease-out);
+}
+
+.segments a:active {
+  transform: scale(0.97);
+}
+
+.segments a[aria-current] {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  font-weight: 500;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .segments a:not([aria-current]):hover {
+    background: var(--surface-sunken);
+  }
+}
+
+.segment-count {
+  min-width: 3ch; /* 9 to 10 cases in a live run must not push the next filter */
+  color: var(--muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A filter or a page of cases is loading: the cases on screen dim until theirs arrive. Quick answers never dim. */
+.case-table {
+  transition: opacity var(--duration-fast) ease;
+}
+
+main:has([data-pending="true"]) .case-table {
+  opacity: 0.5;
+  transition-delay: 200ms;
+}
+
+.category-form {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--text-sm);
+}
+
+.category-form select {
+  flex: 0 1 auto;
+  max-width: 220px;
+}
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  font-variant-numeric: tabular-nums;
+}
+
+.button[aria-disabled="true"] {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* Score by category: a mark per category on one 0-1 scale. The reference line runs through every row. */
+.categories,
+.case-table {
+  table-layout: fixed;
+}
+
+.categories thead th:nth-child(1) {
+  width: 20%;
+}
+
+.categories thead th:nth-child(2) {
+  width: 132px;
+}
+
+/* As wide as the interval and cases columns above, so both tables share one scale from edge to edge. */
+.categories thead th:nth-child(4) {
+  width: 304px;
+}
+
+.categories tbody tr {
+  position: relative;
+}
+
+.categories tbody tr > * {
+  height: 37px;
   vertical-align: middle;
 }
 
-.results-table .truncate {
-  max-width: 28ch;
+.categories tbody .category-scale {
+  padding-block: 0;
 }
 
-/* A result is two rows: the numbers, then its output. The rule goes between results, not inside one. */
-.results-table tbody tr:first-child > * {
+/* Neutral, not the usual accent tint: next to the metrics table gold would read as an interval. */
+.categories.table tr.selected > * {
+  background: var(--surface-sunken);
+}
+
+@media (max-width: 1099px) {
+  .categories thead th:nth-child(4) {
+    width: 88px;
+  }
+}
+
+.scale-ends {
+  display: flex;
+  justify-content: space-between;
+}
+
+.category-track {
+  position: relative;
+  display: block;
+  height: 36px;
+}
+
+.category-track::before {
+  content: "";
+  position: absolute;
+  inset: 17.5px 0 auto;
+  height: 1px;
+  background: var(--score-track);
+}
+
+.category-reference {
+  position: absolute;
+  inset-block: 0;
+  border-left: 1.5px dashed var(--muted);
+}
+
+.category-point {
+  position: absolute;
+  top: 13px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: var(--score-mark);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+/* A link whose hit area is its whole table row. */
+.row-link {
+  display: block;
+  overflow: hidden;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.row-link:focus-visible {
+  outline: none;
+}
+
+.row-link:focus-visible::after {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+/* Results by case. A case is two rows, its numbers and its output; the rule goes between cases, not inside one. */
+.case-table thead .case-score {
+  width: 200px;
+}
+
+.case-table thead .case-checks {
+  width: 136px;
+}
+
+.case-table thead .case-number {
+  width: 124px;
+}
+
+.case-table td,
+.case-table tbody th {
+  vertical-align: middle;
+}
+
+.case-table .num {
+  white-space: nowrap;
+}
+
+.case-table .case-row > * {
+  height: 36px;
   padding-bottom: 0;
   border-bottom: none;
 }
 
-.results-scroll {
-  container-type: inline-size;
+.case-table .case-checks {
+  padding-left: var(--space-6);
 }
 
-/* When the numbers scroll sideways the output stays in view, as wide as the visible area. */
-.result-detail details {
-  position: sticky;
-  left: var(--space-3);
-  width: calc(100cqw - var(--space-3) * 2 - 2px);
+.case-table td:not(.case-score) {
+  font-size: var(--text-sm);
 }
 
-.result-detail summary {
+.case-name {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.case-name > .badge {
+  flex: none;
+}
+
+.case-category {
+  flex: 0 1 auto;
+  min-width: 6ch;
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.case-score-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.repetitions {
+  position: relative;
+  z-index: 1; /* above the row's hit area, so each bar can show its title */
+  display: inline-flex;
+  gap: 2px;
+  max-width: 118px; /* 20 repetitions, the most a run allows, get thinner bars instead of a wider column */
+}
+
+.repetition {
+  display: flex;
+  flex: 0 1 6px;
+  align-items: flex-end;
+  width: 6px;
+  min-width: 0;
+  height: 18px;
+  background: var(--score-track);
+}
+
+.repetition-score,
+.repetition-failed {
+  width: 100%;
+  background: var(--score-mark);
+}
+
+.repetition-score {
+  min-height: 2px; /* a score of 0 is a line at the foot; no score is an empty outline */
+}
+
+.repetition-failed {
+  background: var(--progress-failed);
+}
+
+.repetition-none {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+/* The whole case opens it. Once open, only its first two lines do, so the text below can be selected. */
+.case-table tbody {
+  position: relative;
+}
+
+.case-detail summary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.case-detail details[open] summary::after {
+  bottom: auto;
+  height: 72px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .case-table tbody:has(details:not([open])):hover > tr > * {
+    background: color-mix(in srgb, var(--surface-sunken) 55%, var(--surface));
+  }
+
+  .case-table tbody:has(details[open]) > tr:hover > * {
+    background: var(--surface);
+  }
+}
+
+.case-detail summary {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   min-height: 28px;
-  border-radius: var(--radius-sm);
   color: var(--muted);
   cursor: pointer;
   list-style: none;
 }
 
-.result-detail summary::-webkit-details-marker {
+.case-detail summary:focus-visible {
+  outline: none;
+}
+
+.case-detail summary:focus-visible::after {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.case-detail summary::-webkit-details-marker {
   display: none;
 }
 
-.result-detail summary::before {
+.case-detail summary::before {
   content: "";
   flex: none;
   width: 6px;
@@ -2312,108 +2517,87 @@ input.project-filter:focus-visible {
   transform: rotate(-45deg);
 }
 
-.result-detail details[open] summary::before {
+.case-detail details[open] summary::before {
   transform: rotate(45deg);
 }
 
-.result-detail summary .truncate {
-  max-width: none;
+.case-body {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-2) 0 var(--space-4) var(--space-5);
 }
 
-.result-detail .code-block {
-  max-height: 320px;
-  margin-bottom: var(--space-3);
-  overflow: auto;
+.case-question {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: var(--space-3) var(--space-6);
+}
+
+.case-text {
+  max-width: 72ch;
+  margin: 0;
   overflow-wrap: anywhere;
-}
-
-.failed-checks {
-  margin: 0 0 var(--space-3);
-  padding-left: var(--space-5);
-  color: var(--error);
+  white-space: pre-wrap;
 }
 
 .output-label {
-  margin: var(--space-2) 0 var(--space-1);
-  font-size: var(--text-xs);
-  color: var(--muted);
-}
-
-.chart-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: var(--space-4);
-  margin-bottom: var(--space-4);
-}
-
-.chart {
-  margin: 0;
-  min-width: 0;
-}
-
-.chart {
-  padding: var(--space-3) var(--space-3) var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-}
-
-.chart figcaption {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  margin-bottom: var(--space-2);
-}
-
-/* Recharts draws SVG text: give its numbers tabular figures and the UI font. */
-.chart .recharts-text {
-  font-family: var(--font-sans-stack);
-  font-variant-numeric: tabular-nums;
-}
-
-.chart .recharts-wrapper:focus,
-.chart .recharts-surface:focus {
-  outline: none;
-}
-
-.chart-tooltip {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-overlay);
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-  min-width: 160px;
-}
-
-.chart-tooltip-title {
   margin: 0 0 var(--space-1);
-  font-weight: 600;
-}
-
-.chart-tooltip dl {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 2px var(--space-3);
-  margin: 0;
-}
-
-.chart-tooltip dt {
   color: var(--muted);
 }
 
-.chart-tooltip dd {
+.repetition-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  margin-bottom: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.repetition-head h3 {
   margin: 0;
-  text-align: right;
+  font-size: var(--text-sm);
 }
 
-.output-cell {
-  max-width: 360px;
-}
-
-.output-cell summary {
-  cursor: pointer;
+.repetition-detail .code-block {
+  max-width: 100%;
+  margin-bottom: var(--space-3);
   overflow-wrap: anywhere;
+}
+
+/* Why a repetition scored what it did: name, score, explanation. */
+.reasons {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.reasons > div {
+  display: grid;
+  grid-template-columns: 160px 48px minmax(0, 72ch);
+  gap: var(--space-3);
+}
+
+.reasons dt {
+  color: var(--muted);
+}
+
+.reasons dt,
+.reason-text {
+  overflow-wrap: anywhere;
+}
+
+.reasons dd {
+  margin: 0;
+}
+
+.reasons strong {
+  font-weight: 600;
+}
+
+.reason-score {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 /* Compare: blind A/B pairs */
@@ -2513,12 +2697,18 @@ input.project-filter:focus-visible {
   .runs-table,
   .runs-table tbody,
   .measurements,
-  .measurements tbody {
+  .measurements tbody,
+  .categories,
+  .categories tbody,
+  .case-table,
+  .case-table tbody {
     display: block;
   }
 
   .runs-table thead,
-  .measurements thead {
+  .measurements thead,
+  .categories thead,
+  .case-table thead {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -2613,9 +2803,76 @@ input.project-filter:focus-visible {
     text-align: right;
   }
 
-  .filter-count {
-    width: 100%;
-    margin-left: 0;
+  /* Name and mean on one line, the scale below it, touching the next row's so the reference line stays whole. */
+  .categories tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: baseline;
+    gap: 0 var(--space-3);
+    padding: var(--space-3) var(--space-3) 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .categories tbody tr:last-child {
+    border-bottom: none;
+  }
+
+  .categories tbody tr > * {
+    height: auto;
+    padding: 0;
+    border: none;
+  }
+
+  .categories tbody .category-scale {
+    grid-area: 2 / 1 / auto / -1;
+    padding-inline: 5px; /* half a mark, so 0 and 1 stay inside */
+  }
+
+  /* Case and score, then checks and latency, then the output. */
+  .case-table .case-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-3) var(--space-3) 0;
+  }
+
+  .case-table .case-row > * {
+    height: auto;
+    padding: 0;
+  }
+
+  .case-table .case-latency,
+  .case-table .case-latency ~ .case-number {
+    grid-column: 2;
+  }
+
+  .case-table .case-detail,
+  .case-table .case-detail > td {
+    display: block;
+  }
+
+  .case-name {
+    flex-wrap: wrap;
+    gap: 0 var(--space-2);
+  }
+
+  .repetitions {
+    gap: 1px;
+    max-width: 82px;
+  }
+
+  .case-body {
+    padding-left: 0;
+  }
+
+  .reasons > div {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--space-3);
+  }
+
+  .reason-text {
+    grid-column: 1 / -1;
   }
 }
 
@@ -2641,7 +2898,7 @@ input.project-filter:focus-visible {
   .nav-link,
   .menu-trigger,
   .menu-item,
-  .result-detail summary {
+  .case-detail summary {
     min-height: 44px;
   }
 }
@@ -2659,7 +2916,8 @@ input.project-filter:focus-visible {
   .button:active:not(:disabled),
   .nav-toggle:active,
   .menu-trigger:active,
-  .menu-item:active {
+  .menu-item:active,
+  .segments a:active {
     transform: none;
   }
 

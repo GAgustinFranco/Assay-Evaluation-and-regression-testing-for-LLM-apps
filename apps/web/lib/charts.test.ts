@@ -29,6 +29,15 @@ test("bars follow the group order and skip missing metrics", () => {
   assert.deepEqual(metricBars([], quality.metrics), []);
 });
 
+test("RAG metrics are part of the quality group, with readable names", () => {
+  const quality = CHART_GROUPS.find((group) => group.id === "quality")!;
+  const metrics = [metric("faithfulness", 0.9, 0.8, 1), metric("judge_score", 0.7, 0.6, 0.8)];
+  assert.deepEqual(
+    metricBars(metrics, quality.metrics).map((bar) => bar.label),
+    ["Judge score", "Faithfulness"],
+  );
+});
+
 test("values are formatted per unit", () => {
   assert.equal(formatMetricValue("latency_ms", 123.6), "124 ms");
   assert.equal(formatMetricValue("cost_usd", 0), "$0.00");

@@ -253,6 +253,10 @@ T31 tokens, keep `lib/` logic and tests intact, verify in the browser (light + d
   - Done when: runs list and detail use the page header and table patterns; status badges, progress and
     metrics (quality, CIs, latency, cost) read at a glance; Recharts styled with the tokens (axes, tooltips,
     dark mode); empty, loading and error states designed.
+- [x] **T33b [opt] Runs and dashboard UI v2** (`feat/t33b-runs-v2`) — Redo of T33 with the design skills actually applied.
+  - Done when: status, progress, quality, CIs, latency and cost read at a glance; results are grouped by case and
+    paginated; empty, loading and error states designed; checked in the browser in light and dark, at mobile, tablet
+    and desktop width, with real and worst-case data.
 - [ ] **T34 [opt] Datasets and prompts UI** (`feat/t34-ui-datasets-prompts`) — Lists, detail pages, version diff,
   CSV import and trace-sampling forms.
   - Done when: lists, forms and version diff follow the patterns; forms have inline errors and pending states;

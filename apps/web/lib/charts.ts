@@ -1,4 +1,4 @@
-// Shapes run metrics (mean + bootstrap CI from the API) into rows for Recharts bar charts.
+// Shapes run metrics (mean + bootstrap CI from the API) into the rows of the metrics table.
 import type { Schemas } from "./api/client.ts";
 
 export type Metric = Schemas["MetricOut"];
@@ -16,7 +16,12 @@ export interface MetricBar {
 
 /** Charts group metrics with the same unit, so every chart keeps a single y-axis. */
 export const CHART_GROUPS = [
-  { id: "quality", title: "Quality (0–1)", metrics: ["judge_score", "checks_pass_rate"] },
+  {
+    id: "quality",
+    title: "Quality (0–1)",
+    // The last three only exist on RAG runs.
+    metrics: ["judge_score", "checks_pass_rate", "faithfulness", "context_relevance", "citation_correctness"],
+  },
   { id: "latency", title: "Latency (ms per call)", metrics: ["latency_ms"] },
   { id: "cost", title: "Cost (USD per call)", metrics: ["cost_usd"] },
 ] as const;
@@ -24,6 +29,9 @@ export const CHART_GROUPS = [
 export const METRIC_LABELS: Record<string, string> = {
   judge_score: "Judge score",
   checks_pass_rate: "Checks pass rate",
+  faithfulness: "Faithfulness",
+  context_relevance: "Context relevance",
+  citation_correctness: "Citation correctness",
   latency_ms: "Latency",
   cost_usd: "Cost",
 };
