@@ -151,12 +151,16 @@ function CaseDetail({ item }: { item: CaseSummary }) {
       <div className="case-question">
         <div>
           <p className="output-label">Input</p>
-          <p className="case-text">{item.input || "Empty input"}</p>
+          <p className="case-text" dir="auto">
+            {item.input || "Empty input"}
+          </p>
         </div>
         {item.expected && (
           <div>
             <p className="output-label">Expected answer</p>
-            <p className="case-text">{item.expected}</p>
+            <p className="case-text" dir="auto">
+              {item.expected}
+            </p>
           </div>
         )}
       </div>
@@ -184,7 +188,11 @@ function RepetitionDetail({ result, alone }: { result: RunResult; alone: boolean
         )}
       </div>
       {result.error && <pre className="code-block text-error">{result.error}</pre>}
-      {result.status === "completed" && <pre className="code-block">{result.output || "Empty output"}</pre>}
+      {result.status === "completed" && (
+        <pre className="code-block" dir="auto">
+          {result.output || "Empty output"}
+        </pre>
+      )}
       {hasReasons && (
         <dl className="reasons">
           {criteria.map((criterion) => (
@@ -198,7 +206,11 @@ function RepetitionDetail({ result, alone }: { result: RunResult; alone: boolean
             </Reason>
           )}
           {ragMetrics.map((metric) => (
-            <Reason key={metric.metric} name={METRIC_LABELS[metric.metric] ?? humanize(metric.metric)} score={metric.score ?? null}>
+            <Reason
+              key={metric.metric}
+              name={METRIC_LABELS[metric.metric] ?? humanize(metric.metric)}
+              score={metric.score ?? null}
+            >
               {metric.error ? <span className="text-error">{metric.error}</span> : metric.reason}
             </Reason>
           ))}
@@ -213,7 +225,15 @@ function RepetitionDetail({ result, alone }: { result: RunResult; alone: boolean
   );
 }
 
-function Reason({ name, score, children }: { name: string; score: number | "Failed" | null; children: React.ReactNode }) {
+function Reason({
+  name,
+  score,
+  children,
+}: {
+  name: string;
+  score: number | "Failed" | null;
+  children: React.ReactNode;
+}) {
   return (
     <div>
       <dt>{name}</dt>

@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 
 import { EmptyState } from "../../../_components/empty-state.tsx";
 import { PageHeader } from "../../../_components/page-header.tsx";
+import { expectData, expectFound } from "@/lib/api/data.ts";
 import { getServerApiClient } from "@/lib/auth/server.ts";
 import { CHART_GROUPS, METRIC_LABELS, metricBars } from "@/lib/charts.ts";
 import { formatCount, formatDuration } from "@/lib/format.ts";
@@ -52,12 +53,14 @@ export default async function RunPage({ params, searchParams }: PageProps<"/runs
 
   const client = await getServerApiClient();
   const path = { project_id: current.id, run_id: runId };
-  const [{ data: run }, { data: results = [] }, { data: metrics }] = await Promise.all([
+  const [runResult, resultsResult, metricsResult] = await Promise.all([
     client.GET("/projects/{project_id}/runs/{run_id}", { params: { path } }),
     client.GET("/projects/{project_id}/runs/{run_id}/results", { params: { path } }),
     client.GET("/projects/{project_id}/runs/{run_id}/metrics", { params: { path } }),
   ]);
-  if (!run) notFound();
+  const run = expectFound(runResult);
+  const results = expectData(resultsResult);
+  const metrics = expectData(metricsResult);
 
   const active = !isTerminal(run.status);
   const filter = parseResultFilter(query);
@@ -72,8 +75,8 @@ export default async function RunPage({ params, searchParams }: PageProps<"/runs
     checks: run.checks.length > 0,
     cost: results.some((result) => result.cost_usd > 0),
   };
-  const confidence = metrics?.confidence ?? 0.95;
-  const bars = CHART_GROUPS.flatMap((group) => metricBars(metrics?.metrics ?? [], group.metrics));
+  const confidence = metrics.confidence;
+  const bars = CHART_GROUPS.flatMap((group) => metricBars(metrics.metrics, group.metrics));
 
   // Categories are compared by judge score, or by checks when the run has no judge. Only once the run is over:
   // until then each refresh could add a row and push the results below it.
@@ -100,7 +103,12 @@ export default async function RunPage({ params, searchParams }: PageProps<"/runs
             </Link>
             {active && (
               <div className="header-form">
-                <ActionForm action={cancelRun.bind(null, current.id, run.id)} submitLabel="Cancel run" confirmText="Cancel this run? Results stored so far are kept.">
+                <ActionForm
+                  action={cancelRun.bind(null, current.id, run.id)}
+                  submitLabel="Cancel run"
+                  pendingLabel="Cancelling…"
+                  confirmText="Cancel this run? Results stored so far are kept."
+                >
                   {null}
                 </ActionForm>
               </div>

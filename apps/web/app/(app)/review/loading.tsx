@@ -8,7 +8,7 @@ export default function ReviewLoading() {
     <div aria-busy="true">
       <PageHeader title="Review" description={REVIEW_DESCRIPTION} />
       <span className="visually-hidden">Loading runs…</span>
-      <PickerSkeleton fields={["Run"]} />
+      <PickerSkeleton fields={["Run"]} numberField="Outputs" />
     </div>
   );
 }

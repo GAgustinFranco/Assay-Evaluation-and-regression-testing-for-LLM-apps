@@ -114,7 +114,8 @@ export function Field({ label, noun, hint, children, ...control }: FieldProps) {
 type ControlProps = Omit<FieldProps, "label" | "noun" | "hint" | "children">;
 
 function renderControl({ as, ...props }: ControlProps, shared: object) {
-  if (as === "textarea") return <textarea {...(props as ComponentProps<"textarea">)} {...shared} />;
+  // "off" unless the field says otherwise: a browser's old values are noise in a prompt or a dataset.
+  if (as === "textarea") return <textarea autoComplete="off" {...(props as ComponentProps<"textarea">)} {...shared} />;
   if (as === "select") {
     const { options, ...select } = props as ComponentProps<"select"> & { options: { value: string; label: string }[] };
     return (
@@ -127,5 +128,5 @@ function renderControl({ as, ...props }: ControlProps, shared: object) {
       </select>
     );
   }
-  return <input {...(props as ComponentProps<"input">)} {...shared} />;
+  return <input autoComplete="off" {...(props as ComponentProps<"input">)} {...shared} />;
 }

@@ -176,6 +176,23 @@ Measured contrast (WCAG 2 ratio, light / dark). T31 only estimated these; two va
 - Exceptions to the web guidelines: sentence case, as everywhere, and no warning on leaving the playground, because the page
   says that nothing is stored.
 
+## What T37 changed after auditing every page
+
+- "Try again" uses Next's `retry`, which asks the server for the data again. It used to redraw the same error.
+- A failed request is an error, never an empty list. An API that is down, an unknown address and an unknown run each have
+  their own screen.
+- Skeletons on the page use the border color, and on a card the sunken one, so they show in dark mode too. The review
+  skeleton includes the "Outputs" field.
+- All reading widths are in em, not ch, so no page moves when the web font arrives.
+- A long interval breaks between its two numbers, never inside one or over the next column. A middle 0 on a scale stays
+  under the zero line. Values too small to print read "<+$0.00001" or ">−$0.00001".
+- On touch screens, links that stand alone and rows of the review queue are 44px tall, a pressed row or link shows it, and
+  number fields open the number keyboard.
+- Fields default to `autocomplete="off"`; the login form sets its own values.
+- Accepted as they are: a skeleton cannot know how many rows will come; case previews are cut without a `title` because the
+  row opens the full text; native selects cut long names; the skip link is 36px because only a keyboard reaches it; with
+  text (not page) zoom at 200%, some lists scroll sideways by up to 16px.
+
 ## Review against generic "AI app" defaults
 
 - First draft kept the old indigo accent (`#3B5BDB`) on grey: that is the stock SaaS dashboard. Replaced

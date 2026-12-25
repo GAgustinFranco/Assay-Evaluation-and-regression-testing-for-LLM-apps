@@ -33,6 +33,13 @@ test("lists projects of every organization, labelled with the organization", asy
   ]);
 });
 
+test("a failed request is an error, not an empty list of projects", async () => {
+  const fetch = async (): Promise<Response> => Response.json({ detail: "boom" }, { status: 500 });
+  const client = createApiClient({ baseUrl: "http://api.test", fetch });
+  const memberships = [{ organization_id: "o1", organization_name: "One", role: "owner" as const }];
+  await assert.rejects(listProjects(client, memberships), /HTTP 500/);
+});
+
 test("groups projects by organization and filters by either name", () => {
   const C = { id: "c", name: "Gamma", organizationName: "Other" };
   assert.deepEqual(groupProjects([A, C, B]), [

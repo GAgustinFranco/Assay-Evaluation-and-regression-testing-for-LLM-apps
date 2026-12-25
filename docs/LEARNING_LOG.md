@@ -299,3 +299,10 @@ interview question with a short answer.
 - Trade-off: text is painted at most every 50 ms, so fast models do not flood React, but each token shows slightly late.
 - Q: How do you know a stream really finished? A: only the final `done` event says so; a connection that just closes is
   shown as cut, with the partial text kept.
+
+## T37 — UI audit and hardening
+- Concepts: worst-case data (long names, zero, one, 1,000 rows) finds breaks that demo data hides; an `error.tsx` does not catch
+  its own segment's layout; Next's `retry` asks the server again, while `reset` only redraws the same error.
+- Trade-off: a failed request now shows an error instead of an empty list: less friendly, but it never says "no runs" by mistake.
+- Q: How do you test an error screen? A: make the API fail, bring it back, press "Try again" and check that the page
+  recovers; ours looked right and had never worked.

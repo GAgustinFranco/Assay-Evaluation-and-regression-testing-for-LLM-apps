@@ -61,4 +61,6 @@ test("differences always show their direction", () => {
   assert.ok(formatDifference("judge_score", 0.12).startsWith("+"));
   assert.ok(formatDifference("latency_ms", -340).startsWith("−"));
   assert.equal(formatDifference("latency_ms", 0), formatMeasure("latency_ms", 0));
+  assert.equal(formatDifference("cost_usd", 0.000001), "<+$0.00001");
+  assert.equal(formatDifference("cost_usd", -0.000001), ">−$0.00001");
 });

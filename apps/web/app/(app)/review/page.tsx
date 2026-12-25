@@ -44,7 +44,7 @@ export default async function ReviewPage({ searchParams }: PageProps<"/review">)
   if (!current) {
     return (
       <>
-        <PageHeader title="Review" />
+        <PageHeader title="Review" description={REVIEW_DESCRIPTION} />
         <NoProject />
       </>
     );
@@ -77,6 +77,7 @@ export default async function ReviewPage({ searchParams }: PageProps<"/review">)
             Outputs
             <input
               type="number"
+              inputMode="numeric"
               name="size"
               autoComplete="off"
               min={1}

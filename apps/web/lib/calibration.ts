@@ -13,7 +13,7 @@ export function formatPercent(value: number | null | undefined): string {
 }
 
 export function formatKappa(value: number | null | undefined): string {
-  return value === null || value === undefined ? "—" : value.toFixed(2);
+  return value === null || value === undefined ? "—" : value.toFixed(2).replace("-", "−");
 }
 
 /** The usual Landis & Koch reading of kappa; a rule of thumb, not a statistical test. */

@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { expectData } from "@/lib/api/data.ts";
 import { getCurrentUser, getServerApiClient } from "@/lib/auth/server.ts";
 import { CHART_GROUPS, metricBars } from "@/lib/charts.ts";
 import { getProjectContext } from "@/lib/projects-server.ts";
@@ -57,17 +58,19 @@ export default async function OverviewPage() {
 
 async function Activity({ projectId }: { projectId: string }) {
   const client = await getServerApiClient();
-  const { data: runs = [] } = await client.GET("/projects/{project_id}/runs", {
-    params: { path: { project_id: projectId } },
-  });
+  const runs = expectData(
+    await client.GET("/projects/{project_id}/runs", { params: { path: { project_id: projectId } } }),
+  );
   if (runs.length === 0) return <Setup projectId={projectId} />;
 
   const latest = runs.find((run) => run.status === "completed");
-  const { data: metrics } = latest
-    ? await client.GET("/projects/{project_id}/runs/{run_id}/metrics", {
+  const metrics =
+    latest &&
+    expectData(
+      await client.GET("/projects/{project_id}/runs/{run_id}/metrics", {
         params: { path: { project_id: projectId, run_id: latest.id } },
-      })
-    : { data: undefined };
+      }),
+    );
   const bars = CHART_GROUPS.flatMap((group) => metricBars(metrics?.metrics ?? [], group.metrics));
 
   return (
@@ -106,10 +109,12 @@ async function Activity({ projectId }: { projectId: string }) {
 async function Setup({ projectId }: { projectId: string }) {
   const client = await getServerApiClient();
   const params = { path: { project_id: projectId } };
-  const [{ data: datasets = [] }, { data: prompts = [] }] = await Promise.all([
+  const [datasetsResult, promptsResult] = await Promise.all([
     client.GET("/projects/{project_id}/datasets", { params }),
     client.GET("/projects/{project_id}/prompts", { params }),
   ]);
+  const datasets = expectData(datasetsResult);
+  const prompts = expectData(promptsResult);
   const steps = [
     { href: "/datasets", label: "Add a dataset", hint: "The cases every run will answer.", done: datasets.length > 0 },
     { href: "/prompts", label: "Write a prompt", hint: "Versioned, so runs stay comparable.", done: prompts.length > 0 },

@@ -26,10 +26,12 @@ export async function listProjects(
   // Promise.all runs the per-organization requests in parallel instead of one after another.
   const perOrg = await Promise.all(
     memberships.map(async (membership) => {
-      const { data } = await client.GET("/organizations/{org_id}/projects", {
+      const { data, response } = await client.GET("/organizations/{org_id}/projects", {
         params: { path: { org_id: membership.organization_id } },
       });
-      return (data ?? []).map((project) => ({
+      // "No projects" would offer to create one. A failed request must not look like that.
+      if (!data) throw new Error(`The API answered HTTP ${response.status}`);
+      return data.map((project) => ({
         id: project.id,
         name: project.name,
         organizationName: membership.organization_name,
